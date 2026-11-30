@@ -2795,7 +2795,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.69</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.70</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2832,7 +2832,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.69 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.70 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -9185,12 +9185,9 @@ function recalcWeeklySummaryTotalsDOM() {
   const hdrSummaryEl = document.getElementById('ttWeekHeaderSummary');
   if (hdrSummaryEl) {
     if (budgetOnlyMode) {
-      hdrSummaryEl.innerHTML = `<span class="badge b-budgeted">🔮 Budgeted: ${formatDuration(grandBud)} (${(grandBud / 3600).toFixed(2)}h)</span>`;
+      hdrSummaryEl.innerHTML = '';
     } else {
-      hdrSummaryEl.innerHTML = `
-        Actual: <strong style="color:var(--text);">${formatDuration(grandAct)} (${(grandAct / 3600).toFixed(2)}h)</strong>
-        ${grandBud > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 Budgeted: ${formatDuration(grandBud)} (${(grandBud / 3600).toFixed(2)}h)</span>` : ''}
-      `;
+      hdrSummaryEl.innerHTML = `Actual: <strong style="color:var(--text);">${formatDuration(grandAct)} (${(grandAct / 3600).toFixed(2)}h)</strong>`;
     }
   }
 }
@@ -9300,9 +9297,9 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
   const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
 
   const headerSummaryHtml = budgetOnlyMode
-    ? `<span class="badge b-budgeted">🔮 Budgeted: ${formatDuration(grandBudSec)} (${(grandBudSec / 3600).toFixed(2)}h)</span>`
+    ? ''
     : (canEditBudget
-      ? `Actual: <strong style="color:var(--text);">${formatDuration(grandActSec)} (${(grandActSec / 3600).toFixed(2)}h)</strong>${grandBudSec > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 Budgeted: ${formatDuration(grandBudSec)} (${(grandBudSec / 3600).toFixed(2)}h)</span>` : ''}`
+      ? `Actual: <strong style="color:var(--text);">${formatDuration(grandActSec)} (${(grandActSec / 3600).toFixed(2)}h)</strong>`
       : `Week Total: <strong style="color:var(--text);">${formatDuration(grandFilteredSec)} (${(grandFilteredSec / 3600).toFixed(2)}h)</strong>`);
 
   return `
@@ -13305,7 +13302,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.69';
+const CADENCE_VERSION = 'v1.70';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
