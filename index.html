@@ -557,24 +557,23 @@
   /* Rich text toolbar for Notes */
   
   
-  /* Google Keep-style Masonry Notes Grid & Hashtag Chips */
+  /* Scalable Windowed Notes Grid & Hashtag Chips */
   .keep-masonry-grid {
-    column-count: 3;
-    column-gap: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
   }
   @media (max-width: 1100px) {
-    .keep-masonry-grid { column-count: 2; }
+    .keep-masonry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 700px) {
-    .keep-masonry-grid { column-count: 1; }
+    .keep-masonry-grid { grid-template-columns: 1fr; }
   }
   .keep-note-card {
-    display: inline-block;
+    display: flex;
+    flex-direction: column;
     width: 100%;
-    margin-bottom: 16px;
-    break-inside: avoid;
-    page-break-inside: avoid;
-    vertical-align: top;
     cursor: pointer;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
@@ -584,6 +583,78 @@
   .keep-note-card .card-title {
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+  .note-card-snippet {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 12px;
+    flex: 1;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: pre-line;
+  }
+  .note-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+    padding-top: 9px;
+    font-size: 0.75rem;
+    align-items: center;
+    margin-top: auto;
+  }
+  .notes-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .notes-load-more-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 8px 6px;
+  }
+  .notes-engine-banner {
+    background: var(--warning-soft);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .note-modal-match-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--primary-soft);
+    border: 1px solid rgba(79, 70, 229, 0.25);
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    font-size: 0.78rem;
+  }
+  mark.search-hl.search-hl-active {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
   }
   .hashtag-chip {
     display: inline-flex;
@@ -2795,7 +2866,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.71</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.72</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2832,7 +2903,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.71 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.72 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -2873,6 +2944,7 @@
 <button class="fab-quick-add no-print" onclick="openQuickAddTaskModal()" title="Quick Add Task (concise popup) — Shortcut: N">⚡ Quick Add Task</button>
 <div class="toast" id="toast"></div>
 
+<script src="minisearch.min.js"></script>
 <script>
 // ===================== DATA & STORAGE =====================
 const STORAGE_KEY = 'workflow_manager_data_v1';
@@ -2882,22 +2954,60 @@ const TODO_DETAIL_WIDTH_KEY = 'workflow_manager_todo_detail_width_v1';
 const TODO_DETAIL_DEFAULT_WIDTH = 410;
 const VALID_VIEWS = ['today', 'projects', 'tasks', 'assignees', 'calendar', 'notes', 'time', 'reports', 'settings'];
 const IDB_NAME = 'WorkFlowManagerDB';
+const IDB_VERSION = 2;
 const IDB_STORE = 'appState';
 const IDB_KEY = 'main';
+const IDB_NOTES_META = 'notesMeta';
+const IDB_NOTES_BODY = 'notesBody';
+const IDB_NOTES_INDEX = 'notesSearchIndex';
+const IDB_NOTES_INDEX_KEY = 'minisearch_v1';
+
+let appDbPromise = null;
 
 function openAppDB() {
-  return new Promise((resolve, reject) => {
-    if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
-    const req = indexedDB.open(IDB_NAME, 1);
+  if (appDbPromise) return appDbPromise;
+  appDbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      appDbPromise = null;
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) {
         db.createObjectStore(IDB_STORE);
       }
+      if (!db.objectStoreNames.contains(IDB_NOTES_META)) {
+        const metaStore = db.createObjectStore(IDB_NOTES_META, { keyPath: 'id' });
+        metaStore.createIndex('by_updatedAt', 'updatedAt', { unique: false });
+        metaStore.createIndex('by_createdAt', 'createdAt', { unique: false });
+        metaStore.createIndex('by_projectId', 'projectId', { unique: false });
+        metaStore.createIndex('by_taskId', 'taskId', { unique: false });
+        metaStore.createIndex('by_tag', 'tags', { unique: false, multiEntry: true });
+      }
+      if (!db.objectStoreNames.contains(IDB_NOTES_BODY)) {
+        db.createObjectStore(IDB_NOTES_BODY, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(IDB_NOTES_INDEX)) {
+        db.createObjectStore(IDB_NOTES_INDEX, { keyPath: 'key' });
+      }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        appDbPromise = null;
+      };
+      db.onclose = () => { appDbPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => {
+      appDbPromise = null;
+      reject(req.error);
+    };
   });
+  return appDbPromise;
 }
 
 async function idbGetState() {
@@ -2919,13 +3029,134 @@ async function idbSetState(data) {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+async function idbGetAllNotesMeta() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_NOTES_META, 'readonly');
+    const req = tx.objectStore(IDB_NOTES_META).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetAllNotesBody() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_NOTES_BODY, 'readonly');
+    const req = tx.objectStore(IDB_NOTES_BODY).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetNoteBody(id) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_NOTES_BODY, 'readonly');
+    const req = tx.objectStore(IDB_NOTES_BODY).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetNoteBodiesByIds(ids) {
+  if (!ids || ids.length === 0) return new Map();
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const out = new Map();
+    const tx = db.transaction(IDB_NOTES_BODY, 'readonly');
+    const store = tx.objectStore(IDB_NOTES_BODY);
+    ids.forEach(id => {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if (req.result) out.set(id, req.result);
+      };
+    });
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbPutNoteRecord(meta, body) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([IDB_NOTES_META, IDB_NOTES_BODY], 'readwrite');
+    tx.objectStore(IDB_NOTES_META).put(meta);
+    tx.objectStore(IDB_NOTES_BODY).put(body);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbPutNotesBatch(records, { clearExisting = false } = {}) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([IDB_NOTES_META, IDB_NOTES_BODY], 'readwrite');
+    const metaStore = tx.objectStore(IDB_NOTES_META);
+    const bodyStore = tx.objectStore(IDB_NOTES_BODY);
+    if (clearExisting) {
+      metaStore.clear();
+      bodyStore.clear();
+    }
+    records.forEach(rec => {
+      metaStore.put(rec.meta);
+      bodyStore.put(rec.body);
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbDeleteNoteRecord(id) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([IDB_NOTES_META, IDB_NOTES_BODY], 'readwrite');
+    tx.objectStore(IDB_NOTES_META).delete(id);
+    tx.objectStore(IDB_NOTES_BODY).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbClearAllNotesStores() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([IDB_NOTES_META, IDB_NOTES_BODY, IDB_NOTES_INDEX], 'readwrite');
+    tx.objectStore(IDB_NOTES_META).clear();
+    tx.objectStore(IDB_NOTES_BODY).clear();
+    tx.objectStore(IDB_NOTES_INDEX).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetNotesSearchSnapshot() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_NOTES_INDEX, 'readonly');
+    const req = tx.objectStore(IDB_NOTES_INDEX).get(IDB_NOTES_INDEX_KEY);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSetNotesSearchSnapshot(snapshotObj) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_NOTES_INDEX, 'readwrite');
+    tx.objectStore(IDB_NOTES_INDEX).put({ key: IDB_NOTES_INDEX_KEY, ...snapshotObj });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
 const STATUSES = ['To do', 'In progress', 'Blocked', 'Done'];
 const PRIORITIES = ['Low', 'Medium', 'High'];
 
 let state = {
   projects: [],
   tasks: [],
-  notes: [],
+  notesMeta: [], // lightweight note metadata loaded lazily from IDB notesMeta
   timeEntries: [],
   calendarEvents: [], // imported .ics events
   assignees: [], // { id, name, email, team, leftOrg }
@@ -2952,6 +3183,8 @@ let state = {
     showArchivedProjects: false,
     taskFilters: { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', defaultApplied: false },
     noteSearch: '',
+    noteHashtag: '',
+    notesVisibleCount: 36,
     reportRange: 'week', // today | week | month | custom | all
     reportOffset: 0,
     reportStart: '',
@@ -3025,13 +3258,19 @@ function getDefaultTaskViewMode() {
 }
 
 async function loadState() {
+  // Request persistent browser storage (non-blocking) so large note DBs are not evicted
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) {}
+
   // 1. Try IndexedDB first (large capacity)
   try {
     const idbData = await idbGetState();
     if (idbData && Array.isArray(idbData.projects)) {
       state.projects = idbData.projects || [];
       state.tasks = idbData.tasks || [];
-      state.notes = idbData.notes || [];
       state.timeEntries = idbData.timeEntries || [];
       state.calendarEvents = idbData.calendarEvents || [];
       state.assignees = idbData.assignees || [];
@@ -3043,6 +3282,12 @@ async function loadState() {
       state.activeTimer = idbData.activeTimer || null;
       ensureAllProjectsHaveCalendarEventsTask();
       applyDefaultTaskFilterOnLoad();
+
+      // Automatic v1 -> v2 migration: move legacy embedded notes out of appState['main'] into dedicated IDB stores
+      if (Array.isArray(idbData.notes) && idbData.notes.length > 0) {
+        await migrateLegacyNotesToV2Stores(idbData.notes);
+        saveState(); // persists clean appState['main'] without embedded notes blob
+      }
       return;
     }
   } catch (e) {
@@ -3056,7 +3301,6 @@ async function loadState() {
       const parsed = JSON.parse(raw);
       state.projects = parsed.projects || [];
       state.tasks = parsed.tasks || [];
-      state.notes = parsed.notes || [];
       state.timeEntries = parsed.timeEntries || [];
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
@@ -3068,16 +3312,19 @@ async function loadState() {
       state.activeTimer = parsed.activeTimer || null;
       ensureAllProjectsHaveCalendarEventsTask();
       applyDefaultTaskFilterOnLoad();
-      saveState(); // migrate into IndexedDB
+      if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+        await migrateLegacyNotesToV2Stores(parsed.notes);
+      }
+      saveState(); // migrate into IndexedDB without embedded notes
       return;
     }
   } catch (e) {
     console.error('Failed to load state:', e);
   }
-  seedStarterData();
+  await seedStarterData();
 }
 
-function seedStarterData() {
+async function seedStarterData() {
   const p1Id = uid('proj');
   const s1Id = uid('stg');
   const s2Id = uid('stg');
@@ -3165,17 +3412,19 @@ function seedStarterData() {
     }
   ];
 
-  state.notes = [
-    {
-      id: uid('note'),
-      title: 'Welcome to Cadence',
-      body: '<h3>Quick Tips</h3><ul><li>Use <b>Today</b> to focus on what is overdue, due today, or in progress.</li><li>Click <b>Start</b> on any task or subtask to track your time.</li><li>Use <b>Export</b> in the bottom-left sidebar to save a backup file.</li></ul>',
-      projectId: p1Id,
-      taskId: t1Id,
-      tags: ['getting-started', 'tips'],
-      createdAt: new Date().toISOString()
-    }
-  ];
+  const starterNoteRec = buildNoteRecords({
+    id: uid('note'),
+    title: 'Welcome to Cadence',
+    body: '<h3>Quick Tips</h3><ul><li>Use <b>Today</b> to focus on what is overdue, due today, or in progress.</li><li>Click <b>Start</b> on any task or subtask to track your time.</li><li>Use <b>Export</b> in the bottom-left sidebar to save a backup file.</li></ul>',
+    projectId: p1Id,
+    taskId: t1Id,
+    tags: ['getting-started', 'tips'],
+    createdAt: new Date().toISOString()
+  });
+  state.notesMeta = [starterNoteRec.meta];
+  cacheNoteBody(starterNoteRec.body);
+  notesStoreLoaded = true;
+  idbPutNoteRecord(starterNoteRec.meta, starterNoteRec.body).catch(() => {});
 
   state.timeEntries = [
     {
@@ -3195,10 +3444,11 @@ function seedStarterData() {
 }
 
 function saveState() {
+  // Notes are persisted separately in IndexedDB (notesMeta + notesBody + notesSearchIndex)
+  // so task/timer saves stay ultra-fast regardless of how large the notes database grows.
   const toSave = {
     projects: state.projects,
     tasks: state.tasks,
-    notes: state.notes,
     timeEntries: state.timeEntries,
     calendarEvents: state.calendarEvents,
     assignees: state.assignees,
@@ -3241,11 +3491,41 @@ function escapeRegExp(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function highlightSearchInContainer(containerEl, query) {
-  if (!containerEl) return;
-  const q = String(query || '').trim();
-  if (!q) return;
-  const re = new RegExp(escapeRegExp(q), 'gi');
+function stripSearchHighlightsFromElement(rootEl) {
+  if (!rootEl) return;
+  const marks = Array.from(rootEl.querySelectorAll('mark.search-hl'));
+  marks.forEach(mark => {
+    const parent = mark.parentNode;
+    if (!parent) return;
+    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+    parent.removeChild(mark);
+    parent.normalize();
+  });
+}
+
+function highlightSearchTerms(containerEl, termsInput) {
+  if (!containerEl) return 0;
+  let terms = [];
+  if (Array.isArray(termsInput)) {
+    terms = termsInput.map(t => String(t || '').trim()).filter(Boolean);
+  } else {
+    const q = String(termsInput || '').trim();
+    if (q) terms = [q];
+  }
+  if (terms.length === 0) return 0;
+
+  // Deduplicate case-insensitively and sort longest-first so longer terms win alternation
+  const uniqMap = new Map();
+  terms.forEach(t => {
+    const key = t.toLowerCase();
+    if (key && !uniqMap.has(key)) uniqMap.set(key, t);
+  });
+  const sortedTerms = Array.from(uniqMap.values())
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 40);
+  if (sortedTerms.length === 0) return 0;
+
+  const re = new RegExp(sortedTerms.map(escapeRegExp).join('|'), 'gi');
   const skipTags = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'BUTTON', 'MARK']);
 
   const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, {
@@ -3264,6 +3544,7 @@ function highlightSearchInContainer(containerEl, query) {
   let cur;
   while ((cur = walker.nextNode())) textNodes.push(cur);
 
+  let matchCount = 0;
   textNodes.forEach(node => {
     const text = node.nodeValue;
     re.lastIndex = 0;
@@ -3280,6 +3561,7 @@ function highlightSearchInContainer(containerEl, query) {
       mark.className = 'search-hl';
       mark.textContent = m[0];
       frag.appendChild(mark);
+      matchCount++;
       lastIdx = m.index + m[0].length;
       if (m[0].length === 0) break;
     }
@@ -3288,11 +3570,17 @@ function highlightSearchInContainer(containerEl, query) {
     }
     if (node.parentNode) node.parentNode.replaceChild(frag, node);
   });
+  return matchCount;
+}
+
+function highlightSearchInContainer(containerEl, query) {
+  return highlightSearchTerms(containerEl, query);
 }
 
 function sanitizeNoteHtml(html) {
   const div = document.createElement('div');
   div.innerHTML = html || '';
+  stripSearchHighlightsFromElement(div);
   const allowed = new Set([
     'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'H3', 'H2', 'UL', 'OL', 'LI', 'P', 'BR', 'DIV', 'SPAN', 'BLOCKQUOTE',
     'PRE', 'CODE',
@@ -3761,14 +4049,16 @@ setInterval(() => {
 }, 1000);
 
 // ===================== BACKUP & RESTORE =====================
-function exportBackup() {
+async function exportBackup() {
+  showToast('Preparing backup…');
+  const fullNotes = await exportAllNotesFull();
   const data = {
     exportedAt: new Date().toISOString(),
     app: 'Cadence Personal Work Manager',
-    version: 1,
+    version: 2,
     projects: state.projects,
     tasks: state.tasks,
-    notes: state.notes,
+    notes: fullNotes,
     timeEntries: state.timeEntries,
     calendarEvents: state.calendarEvents,
     assignees: state.assignees,
@@ -3782,14 +4072,14 @@ function exportBackup() {
   a.download = `cadence-backup-${todayStr()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast('Backup file downloaded');
+  showToast(`Backup downloaded (${fullNotes.length} notes)`);
 }
 
 function importBackup(event) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       const parsed = JSON.parse(e.target.result);
       if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks)) {
@@ -3799,7 +4089,6 @@ function importBackup(event) {
       if (!confirm('Importing this backup will replace your current data in this browser. Continue?')) return;
       state.projects = parsed.projects || [];
       state.tasks = parsed.tasks || [];
-      state.notes = parsed.notes || [];
       state.timeEntries = parsed.timeEntries || [];
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
@@ -3813,10 +4102,15 @@ function importBackup(event) {
       ensureAllProjectsHaveCalendarEventsTask();
       applyDefaultTaskFilterOnLoad();
       saveState();
+
+      const incomingNotes = Array.isArray(parsed.notes) ? parsed.notes : [];
+      await replaceAllNotesInStore(incomingNotes);
+
       updateTimerUI();
       render();
-      showToast('Backup restored successfully');
+      showToast(`Backup restored (${incomingNotes.length} notes indexed)`);
     } catch (err) {
+      console.error('Import backup failed:', err);
       alert('Could not read the backup file. Make sure it is a valid .json backup.');
     }
   };
@@ -3824,17 +4118,18 @@ function importBackup(event) {
   event.target.value = '';
 }
 
-function confirmResetData() {
+async function confirmResetData() {
   if (!confirm('Are you sure you want to delete ALL projects, tasks, notes, and time entries? Export a backup first if you want to keep them.')) return;
   state.projects = [];
   state.tasks = [];
-  state.notes = [];
+  state.notesMeta = [];
   state.timeEntries = [];
   state.calendarEvents = [];
   state.assignees = [];
   state.savedTaskFilters = [];
   state.defaultTaskFilter = null;
   state.activeTimer = null;
+  await resetAllNotesStores();
   saveState();
   updateTimerUI();
   render();
@@ -6884,7 +7179,61 @@ function deleteAssigneeRecord(assigneeId) {
   showToast('Assignee removed');
 }
 
-// ===================== 4. NOTES VIEW =====================
+// ===================== 4. NOTES DATABASE, MINISEARCH FUZZY ENGINE & WINDOWED VIEW =====================
+const NOTES_PAGE_SIZE = 36;
+const NOTES_BODY_CACHE_LIMIT = 150;
+const MINISEARCH_CDN_URL = 'https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/umd/index.min.js';
+const MINISEARCH_OPTIONS = {
+  idField: 'id',
+  fields: ['title', 'tagsText', 'plainText'],
+  storeFields: ['id'],
+  searchOptions: {
+    boost: { title: 3, tagsText: 2.5, plainText: 1 },
+    prefix: true,
+    fuzzy: (term) => (term.length >= 4 ? 0.2 : 0)
+  }
+};
+
+let notesStoreLoaded = false;
+let notesReadyPromise = null;
+let notesMiniSearch = null;
+let notesSearchPersistTimer = null;
+let notesSearchInputTimer = null;
+let notesLoadObserver = null;
+let notesSearchRenderGen = 0;
+let lastNotesSearchResult = { items: [], termsById: new Map(), engine: 'none', query: '' };
+const notesBodyCache = new Map(); // id -> { id, bodyHtml, plainText } (bounded LRU)
+
+function cacheNoteBody(bodyRec) {
+  if (!bodyRec || !bodyRec.id) return;
+  if (notesBodyCache.has(bodyRec.id)) notesBodyCache.delete(bodyRec.id);
+  notesBodyCache.set(bodyRec.id, bodyRec);
+  if (notesBodyCache.size > NOTES_BODY_CACHE_LIMIT) {
+    const oldestKey = notesBodyCache.keys().next().value;
+    if (oldestKey !== undefined) notesBodyCache.delete(oldestKey);
+  }
+}
+
+function htmlToPlainText(html) {
+  if (!html) return '';
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  // Insert spaces/newlines around block & table elements so words never glue together
+  div.querySelectorAll('br').forEach(br => br.replaceWith(document.createTextNode('\n')));
+  div.querySelectorAll('p, div, li, h2, h3, tr, pre, blockquote').forEach(el => {
+    el.appendChild(document.createTextNode('\n'));
+  });
+  div.querySelectorAll('td, th').forEach(el => {
+    el.appendChild(document.createTextNode(' '));
+  });
+  return (div.textContent || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function extractHashtagsFromNote(note) {
   const tags = [];
   const seen = new Set();
@@ -6898,207 +7247,823 @@ function extractHashtagsFromNote(note) {
   if (Array.isArray(note?.tags)) {
     note.tags.forEach(pushTag);
   }
-  const bodyNoCode = (note?.body || '')
+  const bodySrc = note?.bodyHtml ?? note?.body ?? '';
+  const bodyNoCode = String(bodySrc)
     .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, ' ')
     .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ');
-  const plainText = `${note?.title || ''} ${bodyNoCode.replace(/<[^>]+>/g, ' ')}`;
-  const matches = plainText.match(/#[A-Za-z][A-Za-z0-9_-]{0,30}/g) || [];
+  const plain = `${note?.title || ''} ${bodyNoCode.replace(/<[^>]+>/g, ' ')}`;
+  const matches = plain.match(/#[A-Za-z][A-Za-z0-9_-]{0,30}/g) || [];
   matches.forEach(pushTag);
   return tags;
 }
 
+function buildNoteRecords(rawNote) {
+  const id = (rawNote && rawNote.id) ? String(rawNote.id) : uid('note');
+  const title = String(rawNote?.title || '').trim() || 'Untitled Note';
+  const rawHtml = rawNote?.bodyHtml !== undefined ? rawNote.bodyHtml : (rawNote?.body || '');
+  const bodyHtml = sanitizeNoteHtml(rawHtml);
+  const plainText = rawNote?.plainText !== undefined && rawNote?.bodyHtml !== undefined
+    ? String(rawNote.plainText || '')
+    : htmlToPlainText(bodyHtml);
+  const tags = extractHashtagsFromNote({ title, bodyHtml, tags: rawNote?.tags || [] });
+  const createdAt = rawNote?.createdAt || new Date().toISOString();
+  const updatedAt = rawNote?.updatedAt || createdAt;
+  const compactSnippet = plainText.length > 260 ? (plainText.slice(0, 257).trimEnd() + '…') : plainText;
+  const words = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
+
+  const meta = {
+    id,
+    title,
+    snippet: compactSnippet,
+    tags,
+    projectId: rawNote?.projectId || '',
+    taskId: rawNote?.taskId || '',
+    createdAt,
+    updatedAt,
+    wordCount: words,
+    hasTable: /<table[\s>]/i.test(bodyHtml),
+    hasCode: /<(pre|code)[\s>]/i.test(bodyHtml)
+  };
+  const body = { id, bodyHtml, plainText };
+  const searchDoc = {
+    id,
+    title,
+    tagsText: tags.map(t => `#${t} ${t}`).join(' '),
+    plainText
+  };
+  return { meta, body, searchDoc };
+}
+
+function sortNotesMetaList(list) {
+  return list.sort((a, b) => {
+    const da = a.updatedAt || a.createdAt || '';
+    const db = b.updatedAt || b.createdAt || '';
+    return db.localeCompare(da);
+  });
+}
+
+function isMiniSearchAvailable() {
+  return typeof window.MiniSearch === 'function';
+}
+
+function createFreshMiniSearch() {
+  if (!isMiniSearchAvailable()) return null;
+  return new window.MiniSearch(MINISEARCH_OPTIONS);
+}
+
+function schedulePersistNotesSearchIndex() {
+  if (!notesMiniSearch) return;
+  clearTimeout(notesSearchPersistTimer);
+  notesSearchPersistTimer = setTimeout(async () => {
+    try {
+      if (!notesMiniSearch) return;
+      const indexJson = JSON.stringify(notesMiniSearch);
+      await idbSetNotesSearchSnapshot({
+        indexJson,
+        docCount: state.notesMeta.length,
+        termCount: notesMiniSearch.termCount || 0,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.warn('Could not persist MiniSearch snapshot:', e);
+    }
+  }, 600);
+}
+
+function upsertNoteInSearchIndex(searchDoc) {
+  if (!notesMiniSearch || !searchDoc || !searchDoc.id) return;
+  try {
+    if (notesMiniSearch.has(searchDoc.id)) {
+      notesMiniSearch.replace(searchDoc);
+    } else {
+      notesMiniSearch.add(searchDoc);
+    }
+    schedulePersistNotesSearchIndex();
+  } catch (e) {
+    console.warn('Incremental MiniSearch update failed, scheduling full rebuild:', e);
+    rebuildNotesSearchIndex().catch(() => {});
+  }
+}
+
+function removeNoteFromSearchIndex(noteId) {
+  if (!notesMiniSearch || !noteId) return;
+  try {
+    if (notesMiniSearch.has(noteId)) {
+      notesMiniSearch.discard(noteId);
+      schedulePersistNotesSearchIndex();
+    }
+  } catch (e) {
+    console.warn('MiniSearch discard failed:', e);
+  }
+}
+
+async function rebuildNotesSearchIndex({ silent = true } = {}) {
+  if (!isMiniSearchAvailable()) {
+    notesMiniSearch = null;
+    if (!silent) showToast('minisearch.min.js not loaded yet — using fallback fuzzy search');
+    return { ok: false, count: 0, ms: 0 };
+  }
+  const t0 = performance.now();
+  const [metas, bodies] = await Promise.all([
+    idbGetAllNotesMeta().catch(() => state.notesMeta || []),
+    idbGetAllNotesBody().catch(() => Array.from(notesBodyCache.values()))
+  ]);
+  const bodyById = new Map();
+  bodies.forEach(b => bodyById.set(b.id, b));
+
+  const ms = createFreshMiniSearch();
+  const docs = metas.map(m => {
+    const b = bodyById.get(m.id);
+    const plain = b ? (b.plainText || '') : (m.snippet || '');
+    return {
+      id: m.id,
+      title: m.title || '',
+      tagsText: (m.tags || []).map(t => `#${t} ${t}`).join(' '),
+      plainText: plain
+    };
+  });
+  if (docs.length > 0) {
+    ms.addAll(docs);
+  }
+  notesMiniSearch = ms;
+  state.notesMeta = sortNotesMetaList(metas);
+  notesStoreLoaded = true;
+
+  try {
+    await idbSetNotesSearchSnapshot({
+      indexJson: JSON.stringify(ms),
+      docCount: metas.length,
+      termCount: ms.termCount || 0,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (e) {
+    console.warn('Failed saving MiniSearch snapshot:', e);
+  }
+
+  const elapsed = Math.round(performance.now() - t0);
+  if (!silent) {
+    showToast(`Rebuilt MiniSearch index for ${metas.length} notes in ${elapsed} ms`);
+  }
+  return { ok: true, count: metas.length, terms: ms.termCount || 0, ms: elapsed };
+}
+
+async function ensureNotesReady() {
+  if (notesStoreLoaded && (!isMiniSearchAvailable() || notesMiniSearch)) {
+    return true;
+  }
+  if (notesReadyPromise) return notesReadyPromise;
+
+  notesReadyPromise = (async () => {
+    try {
+      const [metas, snap] = await Promise.all([
+        idbGetAllNotesMeta(),
+        idbGetNotesSearchSnapshot().catch(() => null)
+      ]);
+      state.notesMeta = sortNotesMetaList(metas);
+      notesStoreLoaded = true;
+
+      if (isMiniSearchAvailable()) {
+        if (snap && snap.indexJson && snap.docCount === state.notesMeta.length) {
+          try {
+            notesMiniSearch = window.MiniSearch.loadJSON(snap.indexJson, MINISEARCH_OPTIONS);
+          } catch (loadErr) {
+            console.warn('Saved MiniSearch snapshot invalid, rebuilding:', loadErr);
+            await rebuildNotesSearchIndex({ silent: true });
+          }
+        } else {
+          await rebuildNotesSearchIndex({ silent: true });
+        }
+      }
+    } catch (err) {
+      console.warn('Notes IndexedDB load failed, using in-memory store:', err);
+      notesStoreLoaded = true;
+      if (isMiniSearchAvailable() && !notesMiniSearch) {
+        notesMiniSearch = createFreshMiniSearch();
+      }
+    } finally {
+      notesReadyPromise = null;
+    }
+    return true;
+  })();
+
+  return notesReadyPromise;
+}
+
+async function migrateLegacyNotesToV2Stores(legacyNotes) {
+  if (!Array.isArray(legacyNotes) || legacyNotes.length === 0) return;
+  let existingIds = new Set();
+  try {
+    const existing = await idbGetAllNotesMeta();
+    existing.forEach(m => existingIds.add(m.id));
+  } catch (e) {}
+
+  const toWrite = [];
+  legacyNotes.forEach(raw => {
+    if (!raw) return;
+    const rec = buildNoteRecords(raw);
+    if (!existingIds.has(rec.meta.id)) {
+      toWrite.push(rec);
+      existingIds.add(rec.meta.id);
+    }
+  });
+  if (toWrite.length > 0) {
+    try {
+      await idbPutNotesBatch(toWrite, { clearExisting: false });
+    } catch (e) {
+      console.warn('Legacy notes IDB migration failed, keeping in memory:', e);
+      toWrite.forEach(r => {
+        state.notesMeta.push(r.meta);
+        cacheNoteBody(r.body);
+      });
+      notesStoreLoaded = true;
+    }
+  }
+  notesMiniSearch = null;
+  notesStoreLoaded = false;
+}
+
+async function replaceAllNotesInStore(rawNotesList) {
+  const records = (rawNotesList || []).filter(Boolean).map(buildNoteRecords);
+  notesBodyCache.clear();
+  try {
+    await idbPutNotesBatch(records, { clearExisting: true });
+  } catch (e) {
+    console.warn('Bulk notes store write failed, falling back to memory:', e);
+    records.forEach(r => cacheNoteBody(r.body));
+  }
+  state.notesMeta = sortNotesMetaList(records.map(r => r.meta));
+  notesStoreLoaded = true;
+  if (isMiniSearchAvailable()) {
+    const ms = createFreshMiniSearch();
+    if (records.length > 0) ms.addAll(records.map(r => r.searchDoc));
+    notesMiniSearch = ms;
+    try {
+      await idbSetNotesSearchSnapshot({
+        indexJson: JSON.stringify(ms),
+        docCount: records.length,
+        termCount: ms.termCount || 0,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (e) {}
+  } else {
+    notesMiniSearch = null;
+  }
+}
+
+async function resetAllNotesStores() {
+  state.notesMeta = [];
+  notesBodyCache.clear();
+  notesMiniSearch = isMiniSearchAvailable() ? createFreshMiniSearch() : null;
+  notesStoreLoaded = true;
+  try {
+    await idbClearAllNotesStores();
+  } catch (e) {}
+}
+
+async function getNoteBodyCached(noteId) {
+  if (!noteId) return null;
+  if (notesBodyCache.has(noteId)) return notesBodyCache.get(noteId);
+  try {
+    const rec = await idbGetNoteBody(noteId);
+    if (rec) {
+      cacheNoteBody(rec);
+      return rec;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function exportAllNotesFull() {
+  await ensureNotesReady();
+  let bodiesMap = new Map();
+  try {
+    const bodies = await idbGetAllNotesBody();
+    bodies.forEach(b => bodiesMap.set(b.id, b));
+  } catch (e) {
+    notesBodyCache.forEach((v, k) => bodiesMap.set(k, v));
+  }
+  return (state.notesMeta || []).map(m => {
+    const b = bodiesMap.get(m.id);
+    return {
+      id: m.id,
+      title: m.title,
+      body: b ? b.bodyHtml : (m.snippet ? `<p>${esc(m.snippet)}</p>` : ''),
+      projectId: m.projectId || '',
+      taskId: m.taskId || '',
+      tags: m.tags || [],
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt || m.createdAt
+    };
+  });
+}
+
+// Lightweight fallback Levenshtein distance (used only if minisearch.min.js isn't downloaded yet)
+function boundedLevenshtein(a, b, maxDist) {
+  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+  const prev = new Array(b.length + 1);
+  const curr = new Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (curr[j] < rowMin) rowMin = curr[j];
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
 function getAllNoteHashtags() {
   const counts = {};
-  (state.notes || []).forEach(n => {
-    extractHashtagsFromNote(n).forEach(tag => {
+  (state.notesMeta || []).forEach(n => {
+    (n.tags || []).forEach(tag => {
       counts[tag] = (counts[tag] || 0) + 1;
     });
   });
   return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-function getFilteredNotes() {
-  const q = (state.ui.noteSearch || '').trim().toLowerCase();
+function getFilteredNotesWithTerms() {
+  const rawQuery = (state.ui.noteSearch || '').trim();
   const activeTag = (state.ui.noteHashtag || '').trim().replace(/^#+/, '').toLowerCase();
+  const allMetas = state.notesMeta || [];
+  const metaById = new Map();
+  allMetas.forEach(m => metaById.set(m.id, m));
 
-  return (state.notes || []).filter(n => {
-    const noteTags = extractHashtagsFromNote(n);
-    if (activeTag && !noteTags.includes(activeTag)) return false;
-    if (!q) return true;
-    const hay = `${n.title || ''} ${(n.body || '').replace(/<[^>]+>/g, ' ')} ${noteTags.map(t => '#' + t + ' ' + t).join(' ')}`.toLowerCase();
-    return hay.includes(q);
+  if (!rawQuery) {
+    const items = activeTag
+      ? allMetas.filter(n => (n.tags || []).includes(activeTag))
+      : allMetas;
+    return { items, termsById: new Map(), engine: isMiniSearchAvailable() ? 'minisearch' : 'fallback', query: '' };
+  }
+
+  const rawQueryTokens = rawQuery
+    .split(/[\s,]+/)
+    .map(t => t.replace(/^#+/, '').trim())
+    .filter(t => t.length >= 2);
+
+  // 1. Primary path: MiniSearch inverted index with fuzzy typo tolerance
+  if (notesMiniSearch) {
+    const baseOpts = {
+      boost: { title: 3, tagsText: 2.5, plainText: 1 },
+      prefix: true,
+      fuzzy: (term) => (term.length >= 4 ? 0.2 : 0),
+      combineWith: 'AND'
+    };
+    let hits = notesMiniSearch.search(rawQuery, baseOpts);
+    if (hits.length === 0 && rawQuery.includes(' ')) {
+      hits = notesMiniSearch.search(rawQuery, { ...baseOpts, combineWith: 'OR' });
+    }
+    const items = [];
+    const termsById = new Map();
+    hits.forEach(hit => {
+      const m = metaById.get(hit.id);
+      if (!m) return;
+      if (activeTag && !(m.tags || []).includes(activeTag)) return;
+      items.push(m);
+      const matched = new Set([...(hit.terms || []), ...rawQueryTokens]);
+      termsById.set(m.id, Array.from(matched));
+    });
+    return { items, termsById, engine: 'minisearch', query: rawQuery };
+  }
+
+  // 2. Graceful offline fallback if minisearch.min.js is not present yet
+  const qTokens = rawQuery.toLowerCase().split(/[\s,]+/).map(t => t.replace(/^#+/, '')).filter(Boolean);
+  const scored = [];
+  const termsById = new Map();
+
+  allMetas.forEach(m => {
+    if (activeTag && !(m.tags || []).includes(activeTag)) return;
+    const cachedBody = notesBodyCache.get(m.id);
+    const hayText = `${m.title || ''} ${(m.tags || []).join(' ')} ${cachedBody ? cachedBody.plainText : (m.snippet || '')}`;
+    const hayLower = hayText.toLowerCase();
+    const docWords = Array.from(new Set(hayText.match(/[A-Za-z0-9_-]{2,}/g) || []));
+
+    let score = 0;
+    let matchedQueryCount = 0;
+    const matchedDocTerms = new Set();
+
+    qTokens.forEach(qt => {
+      if (hayLower.includes(qt)) {
+        matchedQueryCount++;
+        score += (m.title || '').toLowerCase().includes(qt) ? 5 : 2;
+        matchedDocTerms.add(qt);
+        return;
+      }
+      const maxDist = qt.length >= 8 ? 2 : (qt.length >= 4 ? 1 : 0);
+      if (maxDist > 0) {
+        for (let i = 0; i < docWords.length; i++) {
+          const w = docWords[i];
+          const wl = w.toLowerCase();
+          if (wl.startsWith(qt) || boundedLevenshtein(qt, wl, maxDist) <= maxDist) {
+            matchedQueryCount++;
+            score += 1.5;
+            matchedDocTerms.add(w);
+            break;
+          }
+        }
+      }
+    });
+
+    if (matchedQueryCount > 0) {
+      scored.push({ meta: m, score: score + (matchedQueryCount === qTokens.length ? 10 : 0) });
+      termsById.set(m.id, Array.from(matchedDocTerms));
+    }
   });
+
+  scored.sort((a, b) => b.score - a.score);
+  return {
+    items: scored.map(x => x.meta),
+    termsById,
+    engine: 'fallback',
+    query: rawQuery
+  };
+}
+
+function buildCenteredExcerpt(plainText, terms, maxLen = 250) {
+  const clean = String(plainText || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (!terms || terms.length === 0 || clean.length <= maxLen) {
+    return clean.length > maxLen ? clean.slice(0, maxLen - 1).trimEnd() + '…' : clean;
+  }
+  const sorted = [...terms].filter(Boolean).sort((a, b) => b.length - a.length);
+  const re = new RegExp(sorted.map(escapeRegExp).join('|'), 'i');
+  const m = re.exec(clean);
+  if (!m) {
+    return clean.slice(0, maxLen - 1).trimEnd() + '…';
+  }
+  const lead = 75;
+  let start = Math.max(0, m.index - lead);
+  if (start > 0) {
+    const nextSpace = clean.indexOf(' ', start);
+    if (nextSpace !== -1 && nextSpace < m.index) start = nextSpace + 1;
+  }
+  let end = Math.min(clean.length, start + maxLen);
+  if (end < clean.length) {
+    const lastSpace = clean.lastIndexOf(' ', end);
+    if (lastSpace > start + 60) end = lastSpace;
+  }
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < clean.length ? '…' : '';
+  return prefix + clean.slice(start, end).trim() + suffix;
 }
 
 function toggleNoteHashtagFilter(tag) {
   const clean = String(tag || '').replace(/^#+/, '').toLowerCase();
   state.ui.noteHashtag = (state.ui.noteHashtag === clean) ? '' : clean;
+  state.ui.notesVisibleCount = NOTES_PAGE_SIZE;
   render();
 }
 
-function formatNoteBodyWithHashtags(html) {
-  const sanitized = sanitizeNoteHtml(html);
-  const container = document.createElement('div');
-  container.innerHTML = sanitized;
+function onNoteSearchInput(val) {
+  state.ui.noteSearch = val;
+  state.ui.notesVisibleCount = NOTES_PAGE_SIZE;
+  clearTimeout(notesSearchInputTimer);
+  notesSearchInputTimer = setTimeout(() => {
+    refreshNotesResults();
+  }, 120);
+}
 
-  function walk(node) {
-    if (node.nodeType === 3) {
-      const text = node.nodeValue || '';
-      if (!/#[A-Za-z][A-Za-z0-9_-]{0,30}/.test(text)) return;
-      const frag = document.createDocumentFragment();
-      const regex = /(#[A-Za-z][A-Za-z0-9_-]{0,30})/g;
-      let lastIndex = 0;
-      let match;
-      while ((match = regex.exec(text)) !== null) {
-        if (match.index > lastIndex) {
-          frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-        }
-        const tagRaw = match[1];
-        const tagName = tagRaw.slice(1).toLowerCase();
-        const span = document.createElement('span');
-        span.className = 'hashtag-chip';
-        span.setAttribute('onclick', `event.stopPropagation();toggleNoteHashtagFilter('${tagName.replace(/'/g, "\'")}')`);
-        span.setAttribute('title', `Filter notes by ${tagRaw}`);
-        span.textContent = tagRaw;
-        frag.appendChild(span);
-        lastIndex = regex.lastIndex;
-      }
-      if (lastIndex < text.length) {
-        frag.appendChild(document.createTextNode(text.slice(lastIndex)));
-      }
-      if (node.parentNode) node.parentNode.replaceChild(frag, node);
-      return;
+function renderSingleNoteCardHtml(n, activeTag) {
+  const proj = n.projectId ? getProject(n.projectId) : null;
+  const task = n.taskId ? getTask(n.taskId) : null;
+  const dateLabel = new Date(n.updatedAt || n.createdAt).toLocaleDateString();
+  const tags = n.tags || [];
+  return `
+    <div class="card keep-note-card" data-note-card-id="${esc(n.id)}" onclick="openNoteModal('${n.id}')" title="Click to open & edit note">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div style="min-width:0;flex:1;">
+          <div class="card-title">${esc(n.title)}</div>
+          <div style="font-size:0.73rem;color:var(--text-muted);display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+            <span>${dateLabel}</span>
+            ${n.wordCount ? `<span>${n.wordCount} words</span>` : ''}
+            ${n.hasCode ? `<span title="Contains code snippet">💻 Code</span>` : ''}
+            ${n.hasTable ? `<span title="Contains table">⊞ Table</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="note-card-snippet" data-note-snippet-id="${esc(n.id)}">${esc(n.snippet || '') || '<span style="font-style:italic;opacity:0.6;">Empty note</span>'}</div>
+      <div class="note-card-footer">
+        ${proj ? `<span class="badge b-todo">📁 ${esc(proj.name)}</span>` : ''}
+        ${task ? `<span class="badge b-todo">✅ ${esc(task.title)}</span>` : ''}
+        ${tags.map(tag => `
+          <span class="hashtag-chip ${activeTag === tag ? 'active' : ''}" onclick="event.stopPropagation();toggleNoteHashtagFilter('${esc(tag).replace(/'/g, "\\'")}')">#${esc(tag)}</span>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function hydrateVisibleSearchExcerpts(visibleMetas, termsById, gen) {
+  if (!visibleMetas || visibleMetas.length === 0) return;
+  const missingIds = visibleMetas
+    .map(m => m.id)
+    .filter(id => !notesBodyCache.has(id));
+
+  if (missingIds.length > 0) {
+    try {
+      const fetched = await idbGetNoteBodiesByIds(missingIds);
+      fetched.forEach(rec => cacheNoteBody(rec));
+    } catch (e) {}
+  }
+  if (gen !== notesSearchRenderGen) return;
+
+  visibleMetas.forEach(m => {
+    const terms = termsById.get(m.id);
+    if (!terms || terms.length === 0) return;
+    const cardEl = document.querySelector(`.keep-note-card[data-note-card-id="${CSS.escape(m.id)}"]`);
+    if (!cardEl) return;
+    const snipEl = cardEl.querySelector('.note-card-snippet');
+    const bodyRec = notesBodyCache.get(m.id);
+    if (snipEl && bodyRec && bodyRec.plainText) {
+      snipEl.textContent = buildCenteredExcerpt(bodyRec.plainText, terms, 250);
     }
-    if (node.nodeType === 1) {
-      if (node.tagName === 'PRE' || node.tagName === 'CODE' || (node.classList && node.classList.contains('rte-code-copy-btn'))) return;
-      const children = Array.from(node.childNodes);
-      children.forEach(walk);
+    stripSearchHighlightsFromElement(cardEl);
+    highlightSearchTerms(cardEl, terms);
+  });
+}
+
+function disconnectNotesLoadObserver() {
+  if (notesLoadObserver) {
+    notesLoadObserver.disconnect();
+    notesLoadObserver = null;
+  }
+}
+
+function setupNotesInfiniteScroll() {
+  disconnectNotesLoadObserver();
+  const sentinel = document.getElementById('notesLoadSentinel');
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+  notesLoadObserver = new IntersectionObserver((entries) => {
+    if (entries.some(en => en.isIntersecting)) {
+      loadMoreNotesPage();
+    }
+  }, { rootMargin: '260px 0px' });
+  notesLoadObserver.observe(sentinel);
+}
+
+function loadMoreNotesPage() {
+  const { items, termsById, query } = lastNotesSearchResult;
+  const prevCount = state.ui.notesVisibleCount || NOTES_PAGE_SIZE;
+  if (prevCount >= items.length) {
+    disconnectNotesLoadObserver();
+    return;
+  }
+  const nextCount = Math.min(items.length, prevCount + NOTES_PAGE_SIZE);
+  const batch = items.slice(prevCount, nextCount);
+  state.ui.notesVisibleCount = nextCount;
+
+  const grid = document.getElementById('notesGrid');
+  if (!grid) {
+    refreshNotesResults();
+    return;
+  }
+  const activeTag = state.ui.noteHashtag || '';
+  const tmp = document.createElement('div');
+  tmp.innerHTML = batch.map(n => renderSingleNoteCardHtml(n, activeTag)).join('');
+  while (tmp.firstElementChild) {
+    const card = tmp.firstElementChild;
+    grid.appendChild(card);
+    if (query) {
+      const id = card.dataset.noteCardId;
+      const terms = termsById.get(id);
+      if (terms && terms.length) highlightSearchTerms(card, terms);
     }
   }
 
-  Array.from(container.childNodes).forEach(walk);
-  attachCodeCopyButtons(container);
-  return container.innerHTML;
+  const remaining = items.length - nextCount;
+  const statusEl = document.getElementById('notesCountStatus');
+  if (statusEl) {
+    statusEl.innerHTML = buildNotesStatusText(items.length, nextCount, query, lastNotesSearchResult.engine);
+  }
+  const wrap = document.getElementById('notesLoadMoreWrap');
+  if (wrap) {
+    if (remaining > 0) {
+      wrap.innerHTML = `
+        <div id="notesLoadSentinel" style="height:1px;width:1px;"></div>
+        <button type="button" class="btn btn-sm" onclick="loadMoreNotesPage()">Load more (${remaining} remaining)</button>
+      `;
+      setupNotesInfiniteScroll();
+    } else {
+      wrap.innerHTML = '';
+      disconnectNotesLoadObserver();
+    }
+  }
+
+  if (query && batch.length > 0) {
+    hydrateVisibleSearchExcerpts(batch, termsById, notesSearchRenderGen);
+  }
+}
+
+function buildNotesStatusText(totalMatches, shownCount, query, engine) {
+  const totalAll = (state.notesMeta || []).length;
+  if (query) {
+    const modeLbl = engine === 'minisearch' ? 'MiniSearch fuzzy' : 'fallback fuzzy';
+    return `Found <strong>${totalMatches}</strong> match${totalMatches === 1 ? '' : 'es'} for "<strong>${esc(query)}</strong>" (${modeLbl}) • Showing ${shownCount} of ${totalMatches}`;
+  }
+  return `Showing <strong>${shownCount}</strong> of <strong>${totalMatches}</strong> note${totalMatches === 1 ? '' : 's'}${totalMatches !== totalAll ? ` (filtered from ${totalAll})` : ''}`;
 }
 
 function renderNotes(el) {
-  const notes = getFilteredNotes();
+  if (!notesStoreLoaded) {
+    el.innerHTML = `
+      <div class="card empty-state">
+        <div style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">📝 Loading Notes Database…</div>
+        <div style="font-size:0.84rem;color:var(--text-muted);">Hydrating metadata & MiniSearch index from IndexedDB.</div>
+      </div>
+    `;
+    ensureNotesReady().then(() => {
+      if (state.ui.view === 'notes') render();
+    });
+    return;
+  }
+
   const topTags = getAllNoteHashtags();
   const activeTag = state.ui.noteHashtag || '';
+  const hasMiniSearch = isMiniSearchAvailable();
 
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-      <p class="helper-banner" style="margin:0;">Google Keep-style notes with instant <strong>#hashtag</strong> filtering. Click any hashtag chip to filter.</p>
+      <p class="helper-banner" style="margin:0;">IndexedDB-backed notes with <strong>${hasMiniSearch ? 'MiniSearch typo-tolerant fuzzy search' : 'fuzzy search'}</strong>, matched-word highlighting, and windowed loading.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn" onclick="openImportNotesModal()" title="Import external JSON notes without replacing existing data">⬆️ Import JSON</button>
         <button class="btn btn-primary" onclick="openNoteModal()">+ New Note</button>
       </div>
     </div>
 
+    ${!hasMiniSearch ? `
+      <div class="notes-engine-banner">
+        <span>⚠️ <strong>minisearch.min.js</strong> was not found next to this HTML file — running built-in fallback fuzzy search. Place <code>minisearch.min.js</code> in the same folder for instant inverted-index search on huge note databases.</span>
+        <a class="btn btn-xs btn-primary" href="${MINISEARCH_CDN_URL}" target="_blank" rel="noopener">⬇️ Download minisearch.min.js</a>
+      </div>
+    ` : ''}
+
     <div class="filter-bar" style="margin-bottom:10px;">
-      <input type="text" id="noteSearchInput" style="max-width:360px;" placeholder="🔍 Search title, body, or #hashtag..." value="${esc(state.ui.noteSearch)}" oninput="state.ui.noteSearch=this.value;refreshNotesResults()" />
-      ${activeTag ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteHashtag='';render()">Clear #${esc(activeTag)}</button>` : ''}
+      <input type="text" id="noteSearchInput" style="max-width:400px;" placeholder="🔍 Fuzzy search title, body, or #hashtag (typos OK)..." value="${esc(state.ui.noteSearch)}" oninput="onNoteSearchInput(this.value)" />
+      ${state.ui.noteSearch ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteSearch='';state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()">Clear search</button>` : ''}
+      ${activeTag ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteHashtag='';state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()">Clear #${esc(activeTag)}</button>` : ''}
     </div>
 
     ${topTags.length > 0 ? `
       <div class="hashtag-filter-strip" id="notesHashtagStrip">
         <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted);">Hashtags:</span>
         ${topTags.map(([tag, cnt]) => `
-          <span class="hashtag-chip ${activeTag === tag ? 'active' : ''}" onclick="toggleNoteHashtagFilter('${esc(tag).replace(/'/g, "\'")}')">
+          <span class="hashtag-chip ${activeTag === tag ? 'active' : ''}" onclick="toggleNoteHashtagFilter('${esc(tag).replace(/'/g, "\\'")}')">
             #${esc(tag)} <span style="opacity:0.75;margin-left:3px;">${cnt}</span>
           </span>
         `).join('')}
       </div>
     ` : ''}
 
-    <div id="notesResultsContainer">${renderNotesGrid(notes)}</div>
+    <div id="notesResultsContainer"></div>
   `;
-  highlightSearchInContainer(document.getElementById('notesResultsContainer'), state.ui.noteSearch);
+
+  refreshNotesResults();
 }
 
 function refreshNotesResults() {
   const box = document.getElementById('notesResultsContainer');
   if (!box) return;
-  box.innerHTML = renderNotesGrid(getFilteredNotes());
-  highlightSearchInContainer(box, state.ui.noteSearch);
-}
+  disconnectNotesLoadObserver();
 
-function renderNotesGrid(notes) {
+  const gen = ++notesSearchRenderGen;
+  const result = getFilteredNotesWithTerms();
+  lastNotesSearchResult = result;
+
+  const { items, termsById, query, engine } = result;
   const activeTag = state.ui.noteHashtag || '';
-  return notes.length === 0 ? `<div class="card empty-state">No notes found. Click <strong>+ New Note</strong> to write your first note.</div>` : `
-      <div class="keep-masonry-grid">
-        ${notes.map(n => {
-          const proj = n.projectId ? getProject(n.projectId) : null;
-          const task = n.taskId ? getTask(n.taskId) : null;
-          const dateLabel = new Date(n.createdAt).toLocaleDateString();
-          const tags = extractHashtagsFromNote(n);
-          return `
-            <div class="card keep-note-card" onclick="openNoteModal('${n.id}')" title="Click to edit note">
-              <div class="card-header" style="margin-bottom:10px;">
-                <div style="min-width:0;flex:1;">
-                  <div class="card-title">${esc(n.title)}</div>
-                  <div style="font-size:0.74rem;color:var(--text-muted)">${dateLabel}</div>
-                </div>
-              </div>
-              <div style="font-size:0.88rem;margin-bottom:12px;" class="note-body">${formatNoteBodyWithHashtags(n.body)}</div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border);padding-top:9px;font-size:0.75rem;align-items:center;">
-                ${proj ? `<span class="badge b-todo">📁 ${esc(proj.name)}</span>` : ''}
-                ${task ? `<span class="badge b-todo">✅ ${esc(task.title)}</span>` : ''}
-                ${tags.map(tag => `
-                  <span class="hashtag-chip ${activeTag === tag ? 'active' : ''}" onclick="event.stopPropagation();toggleNoteHashtagFilter('${esc(tag).replace(/'/g, "\'")}')">#${esc(tag)}</span>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
+  const visibleLimit = Math.min(items.length, state.ui.notesVisibleCount || NOTES_PAGE_SIZE);
+  const visibleItems = items.slice(0, visibleLimit);
+  const remaining = items.length - visibleLimit;
+
+  if (items.length === 0) {
+    box.innerHTML = `<div class="card empty-state">No notes found${query ? ` matching "<strong>${esc(query)}</strong>"` : ''}. Click <strong>+ New Note</strong> to write your first note.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="notes-status-bar">
+      <span id="notesCountStatus">${buildNotesStatusText(items.length, visibleItems.length, query, engine)}</span>
+      ${engine === 'minisearch' && notesMiniSearch ? `<span class="badge b-cat" title="MiniSearch inverted index active">⚡ ${notesMiniSearch.termCount || 0} indexed terms</span>` : ''}
+    </div>
+    <div class="keep-masonry-grid" id="notesGrid">
+      ${visibleItems.map(n => renderSingleNoteCardHtml(n, activeTag)).join('')}
+    </div>
+    <div class="notes-load-more-wrap" id="notesLoadMoreWrap">
+      ${remaining > 0 ? `
+        <div id="notesLoadSentinel" style="height:1px;width:1px;"></div>
+        <button type="button" class="btn btn-sm" onclick="loadMoreNotesPage()">Load more (${remaining} remaining)</button>
+      ` : ''}
+    </div>
+  `;
+
+  if (query) {
+    visibleItems.forEach(m => {
+      const terms = termsById.get(m.id);
+      if (!terms || terms.length === 0) return;
+      const cardEl = box.querySelector(`.keep-note-card[data-note-card-id="${CSS.escape(m.id)}"]`);
+      if (cardEl) highlightSearchTerms(cardEl, terms);
+    });
+    hydrateVisibleSearchExcerpts(visibleItems, termsById, gen);
+  }
+
+  if (remaining > 0) {
+    setupNotesInfiniteScroll();
+  }
 }
 
-function openNoteModal(noteId = null) {
-  const n = noteId ? state.notes.find(x => x.id === noteId) : null;
+let activeModalMatchIdx = -1;
+
+function jumpToNextNoteModalMatch() {
+  const editor = document.getElementById('nBody');
+  if (!editor) return;
+  const marks = Array.from(editor.querySelectorAll('mark.search-hl'));
+  if (marks.length === 0) return;
+  marks.forEach(m => m.classList.remove('search-hl-active'));
+  activeModalMatchIdx = (activeModalMatchIdx + 1) % marks.length;
+  const cur = marks[activeModalMatchIdx];
+  cur.classList.add('search-hl-active');
+  cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const counter = document.getElementById('noteModalMatchCounter');
+  if (counter) counter.textContent = `${activeModalMatchIdx + 1} / ${marks.length}`;
+}
+
+function clearNoteModalHighlights() {
+  const editor = document.getElementById('nBody');
+  if (editor) stripSearchHighlightsFromElement(editor);
+  const bar = document.getElementById('noteModalMatchBar');
+  if (bar) bar.style.display = 'none';
+}
+
+async function openNoteModal(noteId = null) {
+  await ensureNotesReady();
+  const meta = noteId ? (state.notesMeta || []).find(x => x.id === noteId) : null;
+  let bodyHtml = '';
+  if (meta) {
+    const bodyRec = await getNoteBodyCached(meta.id);
+    bodyHtml = bodyRec ? bodyRec.bodyHtml : (meta.snippet ? `<p>${esc(meta.snippet)}</p>` : '');
+  }
+
+  const activeQuery = (state.ui.noteSearch || '').trim();
+  const matchedTerms = (meta && activeQuery)
+    ? (lastNotesSearchResult.termsById.get(meta.id) || [activeQuery])
+    : [];
+
   openModal(`
     <div class="modal-header">
-      <h3>${n ? 'Edit Note' : 'New Note'}</h3>
+      <h3>${meta ? 'Edit Note' : 'New Note'}</h3>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
-    <form class="note-modal-form" onsubmit="saveNoteForm(event, '${n ? n.id : ''}')">
+    <form class="note-modal-form" onsubmit="saveNoteForm(event, '${meta ? meta.id : ''}')">
       <div class="note-modal-scroll">
+        ${matchedTerms.length > 0 ? `
+          <div class="note-modal-match-bar" id="noteModalMatchBar">
+            <span>🔍 Matched terms: <strong>${esc(matchedTerms.slice(0, 6).join(', '))}</strong> <span id="noteModalMatchCounter" style="margin-left:6px;color:var(--text-muted);"></span></span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-xs" onclick="jumpToNextNoteModalMatch()">Next match ↓</button>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="clearNoteModalHighlights()">Clear highlights</button>
+            </div>
+          </div>
+        ` : ''}
         <div class="form-group">
           <label>Title *</label>
-          <input type="text" id="nTitle" required value="${esc(n?.title || '')}" placeholder="e.g. Kickoff Meeting Notes" />
+          <input type="text" id="nTitle" required value="${esc(meta?.title || '')}" placeholder="e.g. Kickoff Meeting Notes" />
         </div>
         <div class="form-row">
           <div class="form-group">
             <label>Link to Project (optional)</label>
             <select id="nProject">
               <option value="">Standalone (No Project)</option>
-              ${state.projects.map(p => `<option value="${p.id}" ${n?.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              ${state.projects.map(p => `<option value="${p.id}" ${meta?.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
             <label>Link to Task (optional)</label>
             <select id="nTask">
               <option value="">None</option>
-              ${state.tasks.map(t => `<option value="${t.id}" ${n?.taskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
+              ${state.tasks.map(t => `<option value="${t.id}" ${meta?.taskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
             </select>
           </div>
         </div>
         <div class="form-group">
           <label>Tags (comma-separated)</label>
-          <input type="text" id="nTags" value="${esc((n?.tags || []).join(', '))}" placeholder="e.g. meeting, design, client" />
+          <input type="text" id="nTags" value="${esc((meta?.tags || []).join(', '))}" placeholder="e.g. meeting, design, client" />
         </div>
         <div class="form-group" style="margin-bottom:4px;">
           <label>Note Content</label>
           ${renderRteToolbar('nBody')}
-          <div class="rte-editor" id="nBody" contenteditable="true">${sanitizeNoteHtml(n?.body || '')}</div>
+          <div class="rte-editor" id="nBody" contenteditable="true">${sanitizeNoteHtml(bodyHtml)}</div>
           <div class="field-hint">Tips: <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <strong>{ } Code</strong> or <code>&#96;&#96;&#96;</code> + Enter for code snippets (Shift+Enter to exit) • Paste formatted tables from Excel/Sheets.</div>
         </div>
       </div>
       <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${n ? `<button type="button" class="btn btn-danger" onclick="deleteNote('${n.id}')">Delete</button>` : ''}
-          <button type="button" class="btn" onclick="exportNoteToPdf('${n ? n.id : ''}')" title="Print or Save this note as a PDF">🖨️ Export PDF</button>
+          ${meta ? `<button type="button" class="btn btn-danger" onclick="deleteNote('${meta.id}')">Delete</button>` : ''}
+          <button type="button" class="btn" onclick="exportNoteToPdf('${meta ? meta.id : ''}')" title="Print or Save this note as a PDF">🖨️ Export PDF</button>
         </div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn" onclick="closeModal()">Cancel</button>
@@ -7108,10 +8073,19 @@ function openNoteModal(noteId = null) {
     </form>
   `, { wideContent: true, noteEditor: true });
   initRichEditorTableSupport('nBody');
+
+  if (matchedTerms.length > 0) {
+    const editorEl = document.getElementById('nBody');
+    const hitCount = highlightSearchTerms(editorEl, matchedTerms);
+    activeModalMatchIdx = -1;
+    const counter = document.getElementById('noteModalMatchCounter');
+    if (counter) counter.textContent = hitCount > 0 ? `(${hitCount} in body)` : '(matched in title/tags)';
+    if (hitCount > 0) jumpToNextNoteModalMatch();
+  }
 }
 
 function exportNoteToPdf(noteId = '') {
-  const existing = noteId ? state.notes.find(x => x.id === noteId) : null;
+  const existing = noteId ? (state.notesMeta || []).find(x => x.id === noteId) : null;
   const title = (document.getElementById('nTitle')?.value || existing?.title || 'Untitled Note').trim() || 'Untitled Note';
   const bodyHtml = sanitizeNoteHtml(document.getElementById('nBody')?.innerHTML ?? existing?.body ?? '');
   const projId = document.getElementById('nProject')?.value ?? existing?.projectId ?? '';
@@ -8551,40 +9525,56 @@ function formatNote(type) {
   formatRichEditor('nBody', type);
 }
 
-function saveNoteForm(e, noteId) {
+async function saveNoteForm(e, noteId) {
   e.preventDefault();
+  await ensureNotesReady();
   const manualTags = document.getElementById('nTags').value
     .split(',')
     .map(x => x.trim().replace(/^#+/, '').toLowerCase())
     .filter(Boolean);
   const draftTitle = document.getElementById('nTitle').value.trim();
   const draftBody = sanitizeNoteHtml(document.getElementById('nBody').innerHTML);
-  const inlineTags = extractHashtagsFromNote({ title: draftTitle, body: draftBody, tags: [] });
-  const tags = Array.from(new Set([...manualTags, ...inlineTags]));
-  const payload = {
-    title: document.getElementById('nTitle').value.trim(),
+  const existingMeta = noteId ? (state.notesMeta || []).find(x => x.id === noteId) : null;
+  const nowIso = new Date().toISOString();
+
+  const rec = buildNoteRecords({
+    id: existingMeta ? existingMeta.id : uid('note'),
+    title: draftTitle,
     projectId: document.getElementById('nProject').value,
     taskId: document.getElementById('nTask').value,
-    tags,
-    body: sanitizeNoteHtml(document.getElementById('nBody').innerHTML)
-  };
-  if (noteId) {
-    const n = state.notes.find(x => x.id === noteId);
-    Object.assign(n, payload);
+    tags: manualTags,
+    bodyHtml: draftBody,
+    createdAt: existingMeta ? existingMeta.createdAt : nowIso,
+    updatedAt: nowIso
+  });
+
+  if (existingMeta) {
+    Object.assign(existingMeta, rec.meta);
+    sortNotesMetaList(state.notesMeta);
     showToast('Note updated');
   } else {
-    state.notes.unshift({ id: uid('note'), createdAt: new Date().toISOString(), ...payload });
+    state.notesMeta.unshift(rec.meta);
     showToast('Note saved');
   }
-  saveState();
+  cacheNoteBody(rec.body);
+  upsertNoteInSearchIndex(rec.searchDoc);
+
+  idbPutNoteRecord(rec.meta, rec.body).catch(err => {
+    console.warn('Failed writing note to IndexedDB:', err);
+    alert('Warning: Browser storage could not save this note. Try exporting a backup.');
+  });
+
   closeModal();
   render();
 }
 
-function deleteNote(id) {
+async function deleteNote(id) {
   if (!confirm('Delete this note?')) return;
-  state.notes = state.notes.filter(n => n.id !== id);
-  saveState();
+  await ensureNotesReady();
+  state.notesMeta = (state.notesMeta || []).filter(n => n.id !== id);
+  notesBodyCache.delete(id);
+  removeNoteFromSearchIndex(id);
+  idbDeleteNoteRecord(id).catch(err => console.warn('Failed deleting note from IndexedDB:', err));
   closeModal();
   render();
   showToast('Note deleted');
@@ -8686,7 +9676,7 @@ function normalizeExternalNoteToCadence(raw) {
   };
 }
 
-function executeImportNotesForm(e) {
+async function executeImportNotesForm(e) {
   e.preventDefault();
   const rawText = (document.getElementById('notesJsonRaw')?.value || '').trim();
   if (!rawText) return;
@@ -8714,13 +9704,27 @@ function executeImportNotesForm(e) {
     return;
   }
 
-  if (!Array.isArray(state.notes)) state.notes = [];
-  // Append/prepend without touching projects, tasks, timeEntries, settings, or existing notes
-  state.notes = [...normalized, ...state.notes];
-  saveState();
+  await ensureNotesReady();
+  const records = normalized.map(buildNoteRecords);
+  try {
+    await idbPutNotesBatch(records, { clearExisting: false });
+  } catch (err) {
+    console.warn('Batch note import to IndexedDB failed, storing in memory:', err);
+    records.forEach(r => cacheNoteBody(r.body));
+  }
+  state.notesMeta = sortNotesMetaList([...records.map(r => r.meta), ...(state.notesMeta || [])]);
+
+  if (isMiniSearchAvailable()) {
+    if (notesMiniSearch && records.length <= 200) {
+      records.forEach(r => upsertNoteInSearchIndex(r.searchDoc));
+    } else {
+      await rebuildNotesSearchIndex({ silent: true });
+    }
+  }
+
   closeModal();
   render();
-  showToast(`Imported ${normalized.length} note${normalized.length > 1 ? 's' : ''} (existing data preserved)`);
+  showToast(`Imported ${records.length} note${records.length > 1 ? 's' : ''} into IndexedDB & search index`);
 }
 
 
@@ -13319,6 +14323,20 @@ function renderSettings(el) {
       </div>
     </form>
 
+    <div class="card" style="max-width:780px;margin-bottom:18px;">
+      <div class="card-header">
+        <div class="card-title">📝 Notes Database & Fuzzy Search (IndexedDB v2)</div>
+        <span class="badge ${isMiniSearchAvailable() ? 'b-done' : 'b-warn'}">${isMiniSearchAvailable() ? '⚡ MiniSearch Active' : '⚠️ Fallback Search'}</span>
+      </div>
+      <div id="settingsNotesStorageStats" style="font-size:0.84rem;color:var(--text-muted);margin-bottom:12px;">
+        Loading storage & search index statistics…
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-sm" onclick="rebuildNotesSearchIndex({ silent: false }).then(()=>refreshSettingsNotesStats())">🔄 Rebuild Search Index</button>
+        ${!isMiniSearchAvailable() ? `<a class="btn btn-sm btn-primary" href="${MINISEARCH_CDN_URL}" target="_blank" rel="noopener">⬇️ Download minisearch.min.js</a>` : ''}
+      </div>
+    </div>
+
     <div class="card" style="max-width:780px;">
       <div class="card-header">
         <div class="card-title">🔒 Security & Privacy Note</div>
@@ -13329,6 +14347,54 @@ function renderSettings(el) {
         <strong>Caution:</strong> Avoid saving private URLs on a shared/public computer, and remember that your exported <code>.json</code> backup file will contain your saved settings—keep backup files private.
       </p>
     </div>
+  `;
+  refreshSettingsNotesStats();
+}
+
+function formatStorageBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function refreshSettingsNotesStats() {
+  const box = document.getElementById('settingsNotesStorageStats');
+  if (!box) return;
+  await ensureNotesReady();
+  const noteCount = (state.notesMeta || []).length;
+  const termCount = notesMiniSearch ? (notesMiniSearch.termCount || 0) : 0;
+  let quotaLine = 'Browser quota API unavailable';
+  let persistedLbl = '';
+  try {
+    if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      const used = formatStorageBytes(est.usage || 0);
+      const quota = formatStorageBytes(est.quota || 0);
+      const pct = est.quota ? ((est.usage / est.quota) * 100).toFixed(2) : '0.00';
+      quotaLine = `<strong>${used}</strong> used of <strong>${quota}</strong> (${pct}%)`;
+    }
+    if (navigator.storage && typeof navigator.storage.persisted === 'function') {
+      const p = await navigator.storage.persisted();
+      persistedLbl = p ? ' • <span style="color:var(--success);font-weight:600;">Persistent storage granted</span>' : '';
+    }
+  } catch (e) {}
+
+  box.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:8px;">
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+        <div style="font-size:0.72rem;text-transform:uppercase;font-weight:700;">Notes Stored</div>
+        <div style="font-size:1.1rem;font-weight:800;color:var(--text);">${noteCount}</div>
+        <div style="font-size:0.72rem;">Split stores: notesMeta + notesBody</div>
+      </div>
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+        <div style="font-size:0.72rem;text-transform:uppercase;font-weight:700;">Search Index</div>
+        <div style="font-size:1.1rem;font-weight:800;color:var(--text);">${isMiniSearchAvailable() ? `${termCount} terms` : 'Fallback'}</div>
+        <div style="font-size:0.72rem;">${isMiniSearchAvailable() ? 'MiniSearch standalone JS loaded' : 'Place minisearch.min.js next to index.html'}</div>
+      </div>
+    </div>
+    <div>Storage estimate: ${quotaLine}${persistedLbl}</div>
   `;
 }
 
@@ -13355,7 +14421,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.71';
+const CADENCE_VERSION = 'v1.72';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
