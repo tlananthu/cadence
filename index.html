@@ -2470,6 +2470,76 @@
     font-size: 0.75rem;
     color: var(--text-muted);
   }
+  .ms-todo-due-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px dashed transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: inherit;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    line-height: 1.35;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+  }
+  .ms-todo-due-btn:hover {
+    border-color: var(--primary);
+    background: var(--surface-2);
+    color: var(--primary);
+  }
+  .ms-todo-due-btn.is-empty {
+    border-color: var(--border);
+    opacity: 0.85;
+  }
+  .ms-todo-due-btn.is-overdue {
+    color: var(--danger);
+    font-weight: 700;
+  }
+  .ms-todo-due-btn.is-today {
+    color: var(--info);
+    font-weight: 700;
+  }
+  .ms-todo-due-btn.is-badge {
+    padding: 2px 8px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .ms-todo-due-btn.is-badge.is-empty {
+    border-style: dashed;
+  }
+  .ms-todo-due-btn.is-badge.is-overdue {
+    background: var(--danger-soft);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: var(--danger);
+  }
+  .ms-todo-due-btn.is-badge.is-today {
+    background: var(--info-soft);
+    border-color: rgba(14, 165, 233, 0.35);
+    color: var(--info);
+  }
+  .ms-todo-due-editor {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    vertical-align: middle;
+  }
+  .ms-todo-due-input {
+    width: auto !important;
+    min-width: 126px;
+    height: 24px;
+    padding: 1px 6px !important;
+    font-size: 0.74rem !important;
+    border-radius: 6px !important;
+    border: 1px solid var(--primary) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+  }
   .ms-todo-row-right {
     display: flex;
     align-items: center;
@@ -2598,7 +2668,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.67</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.68</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2635,7 +2705,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.67 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.68 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -5248,6 +5318,128 @@ function addQuickTodoSubtask(e, taskId) {
   setTimeout(() => document.getElementById('todoQuickStepInput')?.focus(), 20);
 }
 
+function renderTodoDueDateControl(taskId, subtaskId, dueDate, { isOverdue = false, isDueToday = false, asBadge = false } = {}) {
+  const cleanDate = (dueDate || '').trim();
+  const classes = ['ms-todo-due-btn'];
+  if (asBadge) classes.push('is-badge');
+  if (!cleanDate) classes.push('is-empty');
+  else if (isOverdue) classes.push('is-overdue');
+  else if (isDueToday) classes.push('is-today');
+
+  const icon = cleanDate ? (isOverdue ? '🔥' : '📅') : '📅';
+  const label = cleanDate
+    ? `${asBadge ? 'Due ' : ''}${esc(cleanDate)}`
+    : 'Set due date';
+  const tip = cleanDate
+    ? `Due ${cleanDate} — click to edit due date`
+    : 'No due date — click to set due date';
+
+  return `<button type="button" class="${classes.join(' ')}" onclick="openTodoDueDatePicker(event, this, '${taskId}', ${subtaskId ? `'${subtaskId}'` : 'null'})" title="${esc(tip)}">${icon} ${label}</button>`;
+}
+
+function updateTodoItemDueDate(taskId, subtaskId, newDueDate) {
+  const t = getTask(taskId);
+  if (!t) return;
+  const target = subtaskId ? (t.subtasks || []).find(s => s.id === subtaskId) : t;
+  if (!target) return;
+  const clean = (newDueDate || '').trim();
+  if ((target.dueDate || '') === clean) return;
+  target.dueDate = clean;
+  saveState();
+  render();
+  showToast(clean ? `Due date updated to ${clean}` : 'Due date cleared');
+}
+
+function openTodoDueDatePicker(event, btnEl, taskId, subtaskId = null) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const t = getTask(taskId);
+  if (!t || !btnEl || !btnEl.parentNode) return;
+  const target = subtaskId ? (t.subtasks || []).find(s => s.id === subtaskId) : t;
+  if (!target) return;
+
+  const initialVal = (target.dueDate || '').trim();
+  const wrap = document.createElement('span');
+  wrap.className = 'ms-todo-due-editor';
+  wrap.addEventListener('click', ev => ev.stopPropagation());
+
+  const input = document.createElement('input');
+  input.type = 'date';
+  input.className = 'ms-todo-due-input';
+  input.value = initialVal;
+  input.setAttribute('aria-label', 'Edit due date');
+
+  let finished = false;
+  const restoreButton = () => {
+    if (wrap.parentNode) {
+      wrap.parentNode.replaceChild(btnEl, wrap);
+    }
+  };
+  const commit = (val) => {
+    if (finished) return;
+    finished = true;
+    const clean = (val || '').trim();
+    if (clean !== initialVal) {
+      updateTodoItemDueDate(taskId, subtaskId, clean);
+    } else {
+      restoreButton();
+    }
+  };
+
+  input.addEventListener('change', () => commit(input.value));
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      finished = true;
+      restoreButton();
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      commit(input.value);
+    }
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!finished) {
+        finished = true;
+        if (input.value !== initialVal) {
+          updateTodoItemDueDate(taskId, subtaskId, input.value);
+        } else {
+          restoreButton();
+        }
+      }
+    }, 120);
+  });
+
+  wrap.appendChild(input);
+
+  if (initialVal) {
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn btn-xs btn-ghost';
+    clearBtn.style.padding = '1px 4px';
+    clearBtn.style.color = 'var(--danger)';
+    clearBtn.title = 'Clear due date';
+    clearBtn.textContent = '✕';
+    clearBtn.addEventListener('mousedown', (ev) => ev.preventDefault());
+    clearBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      commit('');
+    });
+    wrap.appendChild(clearBtn);
+  }
+
+  btnEl.parentNode.replaceChild(wrap, btnEl);
+  input.focus();
+  if (typeof input.showPicker === 'function') {
+    try { input.showPicker(); } catch (e) {}
+  }
+}
+
 function renderTodoView(tasks) {
   if (tasks.length === 0) {
     return `<div class="card empty-state">No tasks match your filters. Click <strong>+ New Task</strong> to add one.</div>`;
@@ -5266,10 +5458,9 @@ function renderTodoView(tasks) {
     const proj = getProject(t.projectId);
     const subs = t.subtasks || [];
     const doneSubs = subs.filter(s => s.status === 'Done').length;
-    const isOverdue = taskHasOverdue(t, today);
-    const isDueToday = taskHasDueToday(t, today);
+    const isTaskOverdue = isTaskDirectlyOverdue(t, today);
+    const isTaskDueToday = isTaskDirectlyDueToday(t, today);
     const blocker = isTaskBlockedByUnfinished(t);
-    const dueColor = isOverdue ? 'color:var(--danger);font-weight:700;' : (isDueToday ? 'color:var(--info);font-weight:700;' : '');
 
     return `
       <div class="ms-todo-row ${isSel ? 'selected' : ''}" onclick="selectTodoTask('${t.id}')">
@@ -5281,7 +5472,7 @@ function renderTodoView(tasks) {
           <div class="ms-todo-row-meta">
             <span>📁 ${esc(proj ? proj.name : 'No project')}</span>
             ${subs.length ? `<span>☑ ${doneSubs} of ${subs.length}</span>` : ''}
-            ${t.dueDate ? `<span style="${dueColor}">📅 ${esc(t.dueDate)}</span>` : ''}
+            ${renderTodoDueDateControl(t.id, null, t.dueDate, { isOverdue: isTaskOverdue, isDueToday: isTaskDueToday, asBadge: false })}
             ${t.assignee ? `<span>👤 ${esc(t.assignee)}</span>` : ''}
             ${t.status === 'In progress' ? `<span style="color:var(--info);font-weight:600;">● In progress</span>` : ''}
             ${(t.status === 'Blocked' || blocker) ? `<span style="color:var(--danger);font-weight:600;">⚠️ Blocked</span>` : ''}
@@ -5339,7 +5530,7 @@ function renderTodoView(tasks) {
           <span class="badge ${plannedFlag ? 'b-progress' : 'b-todo'}">${plannedFlag ? '🗓️ Planned' : '📋 Non-planned'}</span>
           ${t.assignee ? `<span class="badge b-assignee">👤 ${esc(t.assignee)}</span>` : ''}
           ${tTeam ? `<span class="badge b-cat">🏷️ ${esc(tTeam)}</span>` : ''}
-          ${t.dueDate ? `<span class="badge b-todo">📅 Due ${esc(t.dueDate)}</span>` : ''}
+          ${renderTodoDueDateControl(t.id, null, t.dueDate, { isOverdue: isTaskDirectlyOverdue(t, today), isDueToday: isTaskDirectlyDueToday(t, today), asBadge: true })}
           ${t.plannedDate ? `<span class="badge b-todo">🗓 ${esc(t.plannedDate)}${t.plannedStartTime ? ' ' + esc(t.plannedStartTime) : ''}</span>` : ''}
           ${blocker ? `<span class="badge b-warn">⚠️ Blocked by: ${esc(blocker.title)}</span>` : ''}
         </div>
@@ -5383,7 +5574,7 @@ function renderTodoView(tasks) {
                       ${sub.description ? `<div class="rte-rendered" style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">${renderRichHtmlForDisplay(sub.description)}</div>` : ''}
                       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;font-size:0.72rem;color:var(--text-muted);align-items:center;" onclick="event.stopPropagation()">
                         ${sub.assignee ? `<span class="badge b-assignee" style="font-size:0.68rem;">👤 ${esc(sub.assignee)}</span>` : ''}
-                        ${sub.dueDate ? `<span style="${isSubtaskOverdue(sub, today) ? 'color:var(--danger);font-weight:700;' : ''}">${isSubtaskOverdue(sub, today) ? '🔥' : '📅'} ${esc(sub.dueDate)}</span>` : ''}
+                        ${renderTodoDueDateControl(t.id, sub.id, sub.dueDate, { isOverdue: isSubtaskOverdue(sub, today), isDueToday: isSubtaskDueToday(sub, today), asBadge: false })}
                         ${subRunning
                           ? `<button type="button" class="btn btn-xs btn-danger" onclick="stopActiveTimer()">⏹</button>`
                           : `<button type="button" class="btn btn-xs btn-ghost" onclick="startTimer('${t.id}','${sub.id}')" title="Start timer">▶</button>`}
@@ -12658,7 +12849,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.67';
+const CADENCE_VERSION = 'v1.68';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
