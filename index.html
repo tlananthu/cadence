@@ -2596,7 +2596,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.63</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.64</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2633,7 +2633,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.63 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.64 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -11717,19 +11717,56 @@ function getFilteredPendingIcs() {
   });
 }
 
+function hasCalendarDurationChanged(target, ev) {
+  const prevEst = Number(target?.estimatedHours || 0);
+  const nextEst = Number(ev?.estimatedHours || 0);
+  return Math.abs(prevEst - nextEst) > 0.001;
+}
+
+function getCalendarItemMatchingTimeEntries(taskId, subtaskId, datesList) {
+  const dateSet = new Set();
+  (datesList || []).forEach(d => {
+    if (!d) return;
+    dateSet.add(d);
+    dateSet.add(getEffectiveTimeEntryDate(d));
+  });
+  return state.timeEntries.filter(entry =>
+    entry.taskId === taskId &&
+    (entry.subtaskId || null) === (subtaskId || null) &&
+    getTimeEntryType(entry) !== 'budgeted' &&
+    dateSet.has(entry.date)
+  );
+}
+
 function updateIcsFilterPreview() {
   const mode = document.getElementById('icsFilterMode')?.value;
   const customWrap = document.getElementById('icsCustomDates');
   if (customWrap) customWrap.style.display = mode === 'custom' ? 'grid' : 'none';
   const chosen = getFilteredPendingIcs();
-  let newCnt = 0, updCnt = 0;
+  let newCnt = 0, updCnt = 0, durChangedCnt = 0, willUntickCnt = 0;
   chosen.forEach(ev => {
-    if (findExistingIcsItem(ev.icsUid, ev.title, ev.date)) updCnt++;
-    else newCnt++;
+    const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
+    if (existing) {
+      updCnt++;
+      if (hasCalendarDurationChanged(existing.item, ev)) {
+        durChangedCnt++;
+        const taskId = existing.isSubtask ? existing.parent.id : existing.item.id;
+        const subtaskId = existing.isSubtask ? existing.item.id : null;
+        const loggedMatches = getCalendarItemMatchingTimeEntries(taskId, subtaskId, [existing.item.plannedDate, ev.date]);
+        if (existing.item.status === 'Done' || loggedMatches.length > 0) {
+          willUntickCnt++;
+        }
+      }
+    } else {
+      newCnt++;
+    }
   });
   const lbl = document.getElementById('icsMatchCount');
   if (lbl) {
-    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated)`;
+    const durNote = durChangedCnt > 0
+      ? `; ${durChangedCnt} duration changed${willUntickCnt > 0 ? ` — ${willUntickCnt} will be unticked` : ''}`
+      : '';
+    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated${durNote})`;
   }
 }
 
@@ -11742,7 +11779,7 @@ function openIcsImportFilterModal() {
     <p class="field-hint" style="margin-bottom:12px;">
       Found <strong>${pendingIcsEvents.length}</strong> timed event(s) in your .ics file${pendingIcsSkippedAllDay > 0 ? ` (<strong>${pendingIcsSkippedAllDay}</strong> all-day event(s) automatically ignored)` : ''}.
       All times are automatically converted to your browser's current timezone: <strong>${esc(getBrowserTimeZoneName())}</strong>.
-      Previously imported events will be <strong>updated</strong> with the latest date & time (even if moved to a project).
+      Previously imported events will be <strong>updated</strong> with the latest date, time, and duration (even if moved to a project). If a calendar event's duration has changed, it will be <strong>unticked</strong> on the calendar (and its logged time removed) to reflect the updated schedule.
     </p>
     <form onsubmit="executeFilteredIcsImport(event)">
       <div class="form-group">
@@ -11788,6 +11825,7 @@ function executeFilteredIcsImport(e) {
   let fallbackInboxTask = null;
   let added = 0;
   let updated = 0;
+  let unticked = 0;
   let autoAssigned = 0;
   const touchedContainers = new Set();
 
@@ -11799,11 +11837,36 @@ function executeFilteredIcsImport(e) {
     const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
     if (existing) {
       const target = existing.item;
+      const prevDate = target.plannedDate || '';
+      const durationChanged = hasCalendarDurationChanged(target, ev);
+
       target.title = ev.title;
       target.plannedDate = ev.date;
       target.plannedStartTime = ev.startTime;
       target.estimatedHours = ev.estimatedHours;
       if (desc) target.description = desc;
+
+      if (durationChanged) {
+        // Clear any stale resized draft so the calendar block reflects the updated calendar duration
+        delete target.actualDraftHours;
+
+        const taskId = existing.isSubtask ? existing.parent.id : target.id;
+        const subtaskId = existing.isSubtask ? target.id : null;
+        const loggedMatches = getCalendarItemMatchingTimeEntries(taskId, subtaskId, [prevDate, ev.date]);
+        const wasSelectedOnCalendar = Boolean(target.status === 'Done' || loggedMatches.length > 0);
+
+        if (wasSelectedOnCalendar) {
+          if (loggedMatches.length > 0) {
+            const dropIds = new Set(loggedMatches.map(entry => entry.id));
+            state.timeEntries = state.timeEntries.filter(entry => !dropIds.has(entry.id));
+          }
+          target.status = 'To do';
+          if (existing.isSubtask && existing.parent) {
+            touchedContainers.add(existing.parent);
+          }
+          unticked++;
+        }
+      }
 
       // If still in generic Calendar inbox and now matches a project prefix, auto-move as subtask
       if (matchedProj && existing.isSubtask && existing.parent && existing.parent.isCalendarInbox) {
@@ -11868,6 +11931,7 @@ function executeFilteredIcsImport(e) {
     const parts = [];
     if (added > 0) parts.push(`${added} new`);
     if (updated > 0) parts.push(`${updated} updated`);
+    if (unticked > 0) parts.push(`${unticked} unticked (duration changed)`);
     if (autoAssigned > 0) parts.push(`${autoAssigned} auto-assigned to projects`);
     showToast(`Calendar sync complete: ${parts.join(', ')}`);
   } else {
@@ -12301,7 +12365,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.63';
+const CADENCE_VERSION = 'v1.64';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
