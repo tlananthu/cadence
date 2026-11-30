@@ -2598,7 +2598,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.66</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.67</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2635,7 +2635,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.66 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.67 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -2737,6 +2737,7 @@ let state = {
   settings: {
     proxyUrl: '',
     calendarIcsUrl: '',
+    calendarAutoSyncHourly: true,
     myTeam: '',
     defaultTaskView: 'list' // list | todo | kanban
   },
@@ -2838,7 +2839,7 @@ async function loadState() {
       state.calendarEvents = idbData.calendarEvents || [];
       state.assignees = idbData.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = idbData.savedTaskFilters || [];
       state.defaultTaskFilter = idbData.defaultTaskFilter || null;
@@ -2863,7 +2864,7 @@ async function loadState() {
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
@@ -3310,12 +3311,12 @@ function priorityBadgeClass(prio) {
   return 'b-low';
 }
 
-function showToast(msg) {
+function showToast(msg, durationMs = 2600) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  showToast._t = setTimeout(() => el.classList.remove('show'), durationMs);
 }
 
 // ===================== THEME & NAV =====================
@@ -3608,7 +3609,7 @@ function importBackup(event) {
       syncAssigneesFromTasks();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.activeTimer = null;
       state.ui.taskFilters.defaultApplied = false;
@@ -3651,6 +3652,12 @@ function openModal(html, opts = {}) {
   box.innerHTML = html;
   document.getElementById('modalBackdrop').classList.add('open');
 }
+let pendingRenderAfterModal = false;
+
+function isModalOpen() {
+  return Boolean(document.getElementById('modalBackdrop')?.classList.contains('open'));
+}
+
 function closeModal() {
   const box = document.getElementById('modalBox');
   if (box) {
@@ -3658,6 +3665,10 @@ function closeModal() {
     box.classList.remove('modal-note-editor');
   }
   document.getElementById('modalBackdrop').classList.remove('open');
+  if (pendingRenderAfterModal) {
+    pendingRenderAfterModal = false;
+    render();
+  }
 }
 
 // ===================== MAIN RENDER ROUTER =====================
@@ -10173,6 +10184,7 @@ function renderCalendar(el) {
           <button class="tab-btn ${mode === 'day' ? 'active' : ''}" onclick="state.ui.calendarMode='day';render()">Day</button>
         </div>
         <button class="btn btn-sm btn-primary" id="syncCalUrlBtn" onclick="importCalendarFromUrl()" title="Fetch & import events directly from your configured Google Calendar / Outlook public .ics URL">🔄 Sync URL</button>
+        ${renderCalendarAutoSyncToggleBtn()}
         <button class="btn btn-sm" onclick="exportCalendarICS()" title="Download an .ics file to import into Google Calendar or Outlook">⬇️ Export .ics</button>
         <button class="btn btn-sm" onclick="document.getElementById('icsImportInput').click()" title="Import events from a local .ics file">⬆️ Import .ics</button>
         <button class="btn btn-sm" style="color:var(--danger)" onclick="openClearCalendarEventsModal()" title="Clear imported calendar events for all projects or a selected project">🗑️ Clear Imported</button>
@@ -11334,6 +11346,37 @@ function importCalendarICS(event) {
 
 let lastFetchedIcsCache = { url: '', text: '', fetchedAt: 0 };
 
+async function fetchCalendarIcsText(calUrl, proxyUrl, { forceRefresh = false } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && lastFetchedIcsCache.url === calUrl && lastFetchedIcsCache.text && (now - lastFetchedIcsCache.fetchedAt) < 60000) {
+    return { icsText: lastFetchedIcsCache.text, fromCache: true };
+  }
+
+  let icsText = '';
+  if (proxyUrl) {
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'fetch_ics', url: calUrl })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || `Proxy returned HTTP ${res.status}`);
+    }
+    icsText = data.icsText || '';
+  } else {
+    const res = await fetch(calUrl);
+    if (!res.ok) throw new Error(`Calendar URL returned HTTP ${res.status}`);
+    icsText = await res.text();
+  }
+
+  if (!icsText || !icsText.includes('BEGIN:VCALENDAR')) {
+    throw new Error('The URL did not return a valid .ics calendar feed. Make sure you pasted the Secret/Public iCal (.ics) address.');
+  }
+  lastFetchedIcsCache = { url: calUrl, text: icsText, fetchedAt: Date.now() };
+  return { icsText, fromCache: false };
+}
+
 async function importCalendarFromUrl(forceRefresh = false) {
   const calUrl = (state.settings?.calendarIcsUrl || '').trim();
   const proxyUrl = (state.settings?.proxyUrl || '').trim();
@@ -11345,40 +11388,14 @@ async function importCalendarFromUrl(forceRefresh = false) {
     return;
   }
 
-  // Reuse cached feed if fetched within the last 60 seconds to avoid HTTP 429 rate limits
-  const now = Date.now();
-  if (!forceRefresh && lastFetchedIcsCache.url === calUrl && lastFetchedIcsCache.text && (now - lastFetchedIcsCache.fetchedAt) < 60000) {
-    showToast('Using recently fetched calendar feed (avoids 429 rate limit)');
-    processIcsText(lastFetchedIcsCache.text);
-    return;
-  }
-
   const btn = document.getElementById('syncCalUrlBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing…'; }
 
   try {
-    let icsText = '';
-    if (proxyUrl) {
-      const res = await fetch(proxyUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'fetch_ics', url: calUrl })
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data || data.ok === false) {
-        throw new Error((data && data.error) || `Proxy returned HTTP ${res.status}`);
-      }
-      icsText = data.icsText || '';
-    } else {
-      const res = await fetch(calUrl);
-      if (!res.ok) throw new Error(`Calendar URL returned HTTP ${res.status}`);
-      icsText = await res.text();
+    const { icsText, fromCache } = await fetchCalendarIcsText(calUrl, proxyUrl, { forceRefresh });
+    if (fromCache) {
+      showToast('Using recently fetched calendar feed (avoids 429 rate limit)');
     }
-
-    if (!icsText || !icsText.includes('BEGIN:VCALENDAR')) {
-      throw new Error('The URL did not return a valid .ics calendar feed. Make sure you pasted the Secret/Public iCal (.ics) address.');
-    }
-    lastFetchedIcsCache = { url: calUrl, text: icsText, fetchedAt: Date.now() };
     processIcsText(icsText);
   } catch (err) {
     const msg = err.message || String(err);
@@ -11562,7 +11579,7 @@ function expandRRuleOccurrences(startObj, durationMs, rruleStr, maxHorizonObj) {
   return occurrences;
 }
 
-function processIcsText(rawText) {
+function parseIcsEventsFromText(rawText) {
   const text = String(rawText || '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, ''); // unfold lines
   const vtzMap = parseVTimezones(text);
   const calTzMatch = text.match(/^X-WR-TIMEZONE(?:;[^:]*)?:(.*)$/m);
@@ -11572,8 +11589,8 @@ function processIcsText(rawText) {
   const horizon = new Date();
   horizon.setDate(horizon.getDate() + 60);
 
-  pendingIcsEvents = [];
-  pendingIcsSkippedAllDay = 0;
+  const parsedEvents = [];
+  let skippedAllDay = 0;
 
   // First pass: collect excluded dates (EXDATE) per UID and overridden instances (RECURRENCE-ID)
   const exdatesByUid = {};
@@ -11629,7 +11646,7 @@ function processIcsText(rawText) {
     if (!dtStart.dateObj) return;
 
     if (dtStart.isDateOnly || msAllDay) {
-      pendingIcsSkippedAllDay++;
+      skippedAllDay++;
       return;
     }
 
@@ -11657,7 +11674,7 @@ function processIcsText(rawText) {
         if (occEndSlot.date !== slot.date) {
           occHours = Math.round(((occ.endObj.getTime() - occ.startObj.getTime()) / 3600000) * 100) / 100;
         }
-        pendingIcsEvents.push({
+        parsedEvents.push({
           title: summary,
           description,
           date: slot.date,
@@ -11669,7 +11686,7 @@ function processIcsText(rawText) {
     } else {
       const slot = formatLocalSlotFromDate(dtStart.dateObj);
       const icsUid = baseUid ? (recId ? `${baseUid}__${slot.date}` : baseUid) : '';
-      pendingIcsEvents.push({
+      parsedEvents.push({
         title: summary,
         description,
         date: slot.date,
@@ -11679,6 +11696,14 @@ function processIcsText(rawText) {
       });
     }
   });
+
+  return { events: parsedEvents, skippedAllDay };
+}
+
+function processIcsText(rawText) {
+  const { events, skippedAllDay } = parseIcsEventsFromText(rawText);
+  pendingIcsEvents = events;
+  pendingIcsSkippedAllDay = skippedAllDay;
 
   if (pendingIcsEvents.length === 0) {
     alert(pendingIcsSkippedAllDay > 0
@@ -11812,18 +11837,16 @@ function openIcsImportFilterModal() {
   updateIcsFilterPreview();
 }
 
-function executeFilteredIcsImport(e) {
-  e.preventDefault();
-  const chosen = getFilteredPendingIcs();
-  const trimDesc = document.getElementById('icsTrimDesc')?.checked;
+function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
   let fallbackInboxTask = null;
   let added = 0;
   let updated = 0;
+  let unchanged = 0;
   let unticked = 0;
   let autoAssigned = 0;
   const touchedContainers = new Set();
 
-  chosen.forEach(ev => {
+  (chosen || []).forEach(ev => {
     let desc = ev.description || '';
     if (trimDesc && desc.length > 250) desc = desc.slice(0, 250) + '…';
 
@@ -11833,6 +11856,13 @@ function executeFilteredIcsImport(e) {
       const target = existing.item;
       const prevDate = target.plannedDate || '';
       const durationChanged = hasCalendarDurationChanged(target, ev);
+      const fieldsChanged = Boolean(
+        durationChanged ||
+        target.title !== ev.title ||
+        target.plannedDate !== ev.date ||
+        (target.plannedStartTime || '') !== (ev.startTime || '') ||
+        (desc && (target.description || '') !== desc)
+      );
 
       target.title = ev.title;
       target.plannedDate = ev.date;
@@ -11863,6 +11893,7 @@ function executeFilteredIcsImport(e) {
       }
 
       // If still in generic Calendar inbox and now matches a project prefix, auto-move as subtask
+      let movedToProj = false;
       if (matchedProj && existing.isSubtask && existing.parent && existing.parent.isCalendarInbox) {
         const destTask = ensureProjectCalendarEventsTask(matchedProj.id);
         if (destTask.id !== existing.parent.id) {
@@ -11880,9 +11911,12 @@ function executeFilteredIcsImport(e) {
           touchedContainers.add(existing.parent);
           touchedContainers.add(destTask);
           autoAssigned++;
+          movedToProj = true;
         }
       }
-      updated++;
+
+      if (fieldsChanged || movedToProj) updated++;
+      else unchanged++;
       return;
     }
 
@@ -11916,22 +11950,269 @@ function executeFilteredIcsImport(e) {
     syncCalendarContainerStatus(ct);
   });
 
+  const anyChanges = added > 0 || updated > 0 || unticked > 0 || autoAssigned > 0;
+  if (anyChanges) {
+    saveState();
+  }
+
+  return {
+    total: (chosen || []).length,
+    added,
+    updated,
+    unchanged,
+    unticked,
+    autoAssigned,
+    anyChanges
+  };
+}
+
+function executeFilteredIcsImport(e) {
+  e.preventDefault();
+  const chosen = getFilteredPendingIcs();
+  const trimDesc = document.getElementById('icsTrimDesc')?.checked;
+  const result = applyImportedIcsEvents(chosen, { trimDesc });
+
   pendingIcsEvents = [];
   closeModal();
 
-  if (added > 0 || updated > 0) {
-    saveState();
+  if (result.total > 0) {
     render();
     const parts = [];
-    if (added > 0) parts.push(`${added} new`);
-    if (updated > 0) parts.push(`${updated} updated`);
-    if (unticked > 0) parts.push(`${unticked} unticked (duration changed)`);
-    if (autoAssigned > 0) parts.push(`${autoAssigned} auto-assigned to projects`);
+    if (result.added > 0) parts.push(`${result.added} new`);
+    if (result.updated > 0) parts.push(`${result.updated} updated`);
+    if (result.unchanged > 0) parts.push(`${result.unchanged} unchanged`);
+    if (result.unticked > 0) parts.push(`${result.unticked} unticked (duration changed)`);
+    if (result.autoAssigned > 0) parts.push(`${result.autoAssigned} auto-assigned to projects`);
     showToast(`Calendar sync complete: ${parts.join(', ')}`);
   } else {
     showToast('No events matched the selected date range');
   }
 }
+
+// ===================== 7B. HOURLY AUTO-IMPORT (CURRENT DAY ONLY, NO POPUP) =====================
+const CAL_AUTOSYNC_LAST_HOUR_KEY = 'workflow_cal_autosync_last_hour_v1';
+const CAL_AUTOSYNC_LAST_INFO_KEY = 'workflow_cal_autosync_last_info_v1';
+
+let isCalendarAutoSyncRunning = false;
+let lastCheckedAutoSyncHourKey = '';
+let hourlyCalendarSyncTimerId = null;
+
+function isCalendarAutoSyncEnabled() {
+  return state.settings?.calendarAutoSyncHourly !== false;
+}
+
+function getCurrentHourKey(dt = new Date()) {
+  return `${formatLocalDate(dt)}T${String(dt.getHours()).padStart(2, '0')}`;
+}
+
+function getNextTopOfHourDate(now = new Date()) {
+  const next = new Date(now);
+  next.setMinutes(0, 0, 0);
+  next.setHours(next.getHours() + 1);
+  return next;
+}
+
+function formatHourClockShort(dt) {
+  try {
+    return dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch (e) {
+    const h = dt.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(dt.getMinutes()).padStart(2, '0')} ${ampm}`;
+  }
+}
+
+function getLastCalendarAutoSyncInfo() {
+  try {
+    return JSON.parse(localStorage.getItem(CAL_AUTOSYNC_LAST_INFO_KEY) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+
+function renderCalendarAutoSyncToggleBtn() {
+  const hasUrl = Boolean((state.settings?.calendarIcsUrl || '').trim());
+  const enabled = isCalendarAutoSyncEnabled();
+  const info = getLastCalendarAutoSyncInfo();
+  const nextLabel = formatHourClockShort(getNextTopOfHourDate());
+  const lastLabel = (info && info.at)
+    ? formatHourClockShort(new Date(info.at))
+    : '';
+  const tip = !hasUrl
+    ? 'Configure a Calendar .ics URL in Settings to enable hourly auto-import (10:00 AM, 11:00 AM, 12:00 PM, … for today only)'
+    : (enabled
+      ? `Hourly auto-import ON (top of every hour, current day only, no popup). Next sync: ${nextLabel}${lastLabel ? ` • Last synced: ${lastLabel}` : ''}${info && info.summary ? ` (${info.summary})` : ''}. Click to pause.`
+      : 'Hourly auto-import is OFF. Click to enable silent top-of-the-hour sync for today.');
+
+  return `
+    <button type="button" class="btn btn-sm ${enabled && hasUrl ? 'btn-success' : ''}" id="calAutoSyncToggleBtn"
+      onclick="toggleCalendarAutoSync()" title="${esc(tip)}">
+      ${enabled && hasUrl ? `⏰ Auto: Hourly${lastLabel ? ` (${esc(lastLabel)})` : ''}` : (enabled ? '⏰ Auto: Hourly' : '⏰ Auto: Off')}
+    </button>
+  `;
+}
+
+async function toggleCalendarAutoSync() {
+  if (!state.settings) state.settings = {};
+  const nextEnabled = !isCalendarAutoSyncEnabled();
+  state.settings.calendarAutoSyncHourly = nextEnabled;
+  saveState();
+
+  if (nextEnabled) {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch (e) {}
+    }
+    lastCheckedAutoSyncHourKey = getCurrentHourKey();
+    scheduleNextTopOfHourCalendarSync();
+    const nextLbl = formatHourClockShort(getNextTopOfHourDate());
+    showToast(`Hourly calendar auto-import enabled (next sync at ${nextLbl})`, 3800);
+  } else {
+    if (hourlyCalendarSyncTimerId) {
+      clearTimeout(hourlyCalendarSyncTimerId);
+      hourlyCalendarSyncTimerId = null;
+    }
+    showToast('Hourly calendar auto-import turned off');
+  }
+  render();
+}
+
+function notifyCalendarAutoSynced(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body });
+    } catch (e) {}
+  }
+  showToast(`🔔 ${title} — ${body}`, 4500);
+}
+
+async function runHourlyCalendarAutoSync(hourKey = '') {
+  if (isCalendarAutoSyncRunning) return;
+  if (!isCalendarAutoSyncEnabled()) return;
+  const calUrl = (state.settings?.calendarIcsUrl || '').trim();
+  const proxyUrl = (state.settings?.proxyUrl || '').trim();
+  if (!calUrl) return;
+
+  isCalendarAutoSyncRunning = true;
+  const startedAt = new Date();
+  const timeLabel = formatHourClockShort(startedAt);
+  const today = todayStr();
+
+  try {
+    const { icsText } = await fetchCalendarIcsText(calUrl, proxyUrl, { forceRefresh: true });
+    const parsed = parseIcsEventsFromText(icsText);
+    const todayEvents = parsed.events.filter(ev => ev.date === today);
+    const res = applyImportedIcsEvents(todayEvents, { trimDesc: true });
+
+    let summary = '';
+    if (res.total === 0) {
+      summary = 'No timed events for today';
+    } else if (!res.anyChanges) {
+      summary = `${res.total} event${res.total === 1 ? '' : 's'} for today already up to date`;
+    } else {
+      const parts = [];
+      if (res.added > 0) parts.push(`${res.added} new`);
+      if (res.updated > 0) parts.push(`${res.updated} updated`);
+      if (res.unticked > 0) parts.push(`${res.unticked} unticked`);
+      if (res.autoAssigned > 0) parts.push(`${res.autoAssigned} auto-assigned`);
+      summary = `Today: ${parts.join(', ')}`;
+    }
+
+    try {
+      localStorage.setItem(CAL_AUTOSYNC_LAST_INFO_KEY, JSON.stringify({
+        at: startedAt.toISOString(),
+        hourKey: hourKey || getCurrentHourKey(startedAt),
+        date: today,
+        summary,
+        ok: true
+      }));
+    } catch (e) {}
+
+    if (res.anyChanges || state.ui.view === 'calendar') {
+      if (isModalOpen()) {
+        pendingRenderAfterModal = true;
+      } else {
+        render();
+      }
+    }
+
+    notifyCalendarAutoSynced(`Calendar Synced (${timeLabel})`, summary);
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    console.warn('Hourly calendar auto-sync failed:', msg);
+    try {
+      localStorage.setItem(CAL_AUTOSYNC_LAST_INFO_KEY, JSON.stringify({
+        at: startedAt.toISOString(),
+        hourKey: hourKey || getCurrentHourKey(startedAt),
+        date: today,
+        summary: `Sync failed: ${msg}`,
+        ok: false
+      }));
+    } catch (e) {}
+    showToast(`⚠️ Calendar auto-sync (${timeLabel}) failed: ${msg}`, 4500);
+  } finally {
+    isCalendarAutoSyncRunning = false;
+  }
+}
+
+function scheduleNextTopOfHourCalendarSync() {
+  if (hourlyCalendarSyncTimerId) {
+    clearTimeout(hourlyCalendarSyncTimerId);
+    hourlyCalendarSyncTimerId = null;
+  }
+  if (!isCalendarAutoSyncEnabled()) return;
+
+  const now = new Date();
+  const nextTop = getNextTopOfHourDate(now);
+  const delayMs = Math.max(1000, nextTop.getTime() - now.getTime() + 500);
+
+  hourlyCalendarSyncTimerId = setTimeout(() => {
+    hourlyCalendarSyncTimerId = null;
+    checkHourlyCalendarAutoSync();
+    scheduleNextTopOfHourCalendarSync();
+  }, delayMs);
+}
+
+function checkHourlyCalendarAutoSync() {
+  const now = new Date();
+  const curHourKey = getCurrentHourKey(now);
+
+  if (!isCalendarAutoSyncEnabled() || !(state.settings?.calendarIcsUrl || '').trim()) {
+    lastCheckedAutoSyncHourKey = curHourKey;
+    return;
+  }
+
+  let lastSyncedHourKey = '';
+  try {
+    lastSyncedHourKey = localStorage.getItem(CAL_AUTOSYNC_LAST_HOUR_KEY) || '';
+  } catch (e) {}
+
+  const crossedIntoNewHour = Boolean(lastCheckedAutoSyncHourKey && curHourKey !== lastCheckedAutoSyncHourKey);
+  const isTopOfHourMinute = now.getMinutes() === 0;
+  lastCheckedAutoSyncHourKey = curHourKey;
+
+  if (curHourKey !== lastSyncedHourKey && (crossedIntoNewHour || isTopOfHourMinute)) {
+    try {
+      localStorage.setItem(CAL_AUTOSYNC_LAST_HOUR_KEY, curHourKey);
+    } catch (e) {}
+    runHourlyCalendarAutoSync(curHourKey);
+  }
+}
+
+function initHourlyCalendarAutoSync() {
+  lastCheckedAutoSyncHourKey = getCurrentHourKey();
+  // If app opens right at :00 and this hour has not been synced yet, run immediately
+  checkHourlyCalendarAutoSync();
+  scheduleNextTopOfHourCalendarSync();
+}
+
+setInterval(checkHourlyCalendarAutoSync, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    checkHourlyCalendarAutoSync();
+    scheduleNextTopOfHourCalendarSync();
+  }
+});
 
 
 // ===================== 8. PHASE 3: RECURRING, REMINDERS, SHORTCUTS & EXTRAS =====================
@@ -12317,6 +12598,21 @@ function renderSettings(el) {
           </div>
         </div>
 
+        <div class="form-group" style="margin-top:12px;margin-bottom:8px;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="setCalendarAutoSyncHourly" ${isCalendarAutoSyncEnabled() ? 'checked' : ''} />
+            ⏰ Auto-import every hour on the hour (10:00 AM, 11:00 AM, 12:00 PM, …) for current day only
+          </label>
+          <div class="field-hint">
+            Runs silently in the background with no popup while this tab is open, updates today's events (including unticking changed durations), and shows a notification once synced.
+            ${(() => {
+              const info = getLastCalendarAutoSyncInfo();
+              if (!info || !info.at) return '';
+              return `<div style="margin-top:4px;">Last auto-sync: <strong>${esc(formatHourClockShort(new Date(info.at)))}</strong> — ${esc(info.summary || '')}</div>`;
+            })()}
+          </div>
+        </div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm" onclick="saveSettingsForm(null, true);switchView('calendar');setTimeout(()=>importCalendarFromUrl(),120);">🔄 Save & Sync Calendar Now</button>
@@ -12343,14 +12639,17 @@ function saveSettingsForm(e, silent = false) {
   if (e) e.preventDefault();
   const chosenTaskView = document.getElementById('setDefaultTaskView')?.value || getDefaultTaskViewMode();
   const safeTaskView = VALID_TASK_VIEW_MODES.includes(chosenTaskView) ? chosenTaskView : 'list';
+  const autoSyncCheckbox = document.getElementById('setCalendarAutoSyncHourly');
   state.settings = {
     ...(state.settings || {}),
     proxyUrl: (document.getElementById('setProxyUrl')?.value || '').trim(),
     calendarIcsUrl: (document.getElementById('setCalendarIcsUrl')?.value || '').trim(),
+    calendarAutoSyncHourly: autoSyncCheckbox ? Boolean(autoSyncCheckbox.checked) : isCalendarAutoSyncEnabled(),
     defaultTaskView: safeTaskView
   };
   state.ui.taskViewMode = safeTaskView;
   saveState();
+  scheduleNextTopOfHourCalendarSync();
   if (!silent) {
     showToast('Settings saved');
     render();
@@ -12359,7 +12658,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.66';
+const CADENCE_VERSION = 'v1.67';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
@@ -12386,6 +12685,7 @@ function syncVersionLabels() {
     if (last && VALID_VIEWS.includes(last)) savedView = last;
   } catch (e) {}
   switchView(savedView);
+  initHourlyCalendarAutoSync();
   setTimeout(checkDueReminders, 2000);
 })();
 </script>
