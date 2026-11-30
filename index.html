@@ -1037,70 +1037,105 @@
     padding: 12px 14px;
     margin-bottom: 16px;
   }
-  .budget-matrix-table th, .budget-matrix-table td {
-    padding: 6px 8px;
-    vertical-align: middle;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
+  .tt-summary-table td.is-weekend-col, .tt-summary-table th.is-weekend-col {
+    opacity: 0.68;
+    min-width: 54px;
+    padding-left: 6px;
+    padding-right: 6px;
   }
-  .budget-matrix-table th {
-    text-align: center;
-  }
-  .budget-matrix-table th:first-child, .budget-matrix-table td:first-child {
-    text-align: left;
-    min-width: 210px;
-    max-width: 280px;
-  }
-  .budget-matrix-table th:last-child, .budget-matrix-table td:last-child {
-    text-align: right;
-    min-width: 86px;
-    background: var(--surface-2);
-    border-left: 1px solid var(--border);
-  }
-  .budget-matrix-cell {
-    min-width: 105px;
-    text-align: center;
-  }
-  .budget-matrix-cell.is-today-col, .budget-matrix-table th.is-today-col {
-    background: var(--primary-soft);
-  }
-  .budget-cell-inline {
+  .tt-matrix-cell-inner {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
     gap: 4px;
     white-space: nowrap;
   }
-  .budget-act-pill {
+  .tt-act-chip {
     display: inline-block;
-    font-size: 0.71rem;
+    font-size: 0.73rem;
     font-weight: 700;
     color: var(--success);
     background: var(--success-soft);
     border-radius: 999px;
-    padding: 1px 6px;
+    padding: 2px 6px;
+    line-height: 1.25;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  .budget-existing-pill {
-    display: inline-block;
-    font-size: 0.69rem;
+  .tt-plus-sep {
+    font-size: 0.72rem;
     font-weight: 700;
+    color: var(--text-muted);
+    opacity: 0.35;
+    transition: opacity 0.14s, color 0.14s;
+  }
+  .tt-matrix-cell-inner.has-bud .tt-plus-sep,
+  .tt-matrix-cell-inner:hover .tt-plus-sep,
+  .tt-matrix-cell-inner:focus-within .tt-plus-sep {
+    opacity: 1;
     color: var(--budgeted);
-    background: var(--budgeted-soft);
-    border-radius: 999px;
-    padding: 1px 5px;
-    white-space: nowrap;
   }
-  .budget-hrs-input {
-    width: 64px !important;
+  .tt-bud-input {
+    width: 54px !important;
     text-align: right;
-    padding: 4px 6px !important;
-    font-size: 0.84rem !important;
+    padding: 3px 6px !important;
+    font-size: 0.8rem !important;
     font-weight: 700;
-    border-color: rgba(139, 92, 246, 0.45) !important;
+    font-variant-numeric: tabular-nums;
+    border-radius: 6px !important;
+    border: 1px dashed var(--border) !important;
+    background: transparent !important;
+    color: var(--text-muted) !important;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+    -moz-appearance: textfield;
   }
-  .budget-hrs-input:focus {
+  .tt-bud-input::-webkit-outer-spin-button,
+  .tt-bud-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .tt-bud-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.45;
+    font-weight: 500;
+  }
+  .tt-bud-input:hover {
+    border-style: solid !important;
+    border-color: rgba(139, 92, 246, 0.55) !important;
+    background: var(--surface) !important;
+    color: var(--budgeted) !important;
+  }
+  .tt-bud-input.has-val {
+    border-style: solid !important;
+    border-color: rgba(139, 92, 246, 0.6) !important;
+    background: var(--budgeted-soft) !important;
+    color: var(--budgeted) !important;
+  }
+  .tt-bud-input:focus {
     outline: 2px solid var(--budgeted) !important;
+    outline-offset: -1px;
+    border-style: solid !important;
+    border-color: var(--budgeted) !important;
+    background: var(--surface) !important;
+    color: var(--budgeted) !important;
+  }
+  .tt-cell-sub {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.2;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tt-summary-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
   }
   .reconcile-item-row {
     display: flex;
@@ -2317,12 +2352,60 @@
   /* Microsoft To-Do Split View */
   .ms-todo-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 410px;
-    gap: 16px;
+    grid-template-columns: minmax(220px, 1fr) 14px clamp(300px, var(--todo-detail-w, 410px), calc(100% - 234px));
+    gap: 0;
     align-items: start;
   }
   .ms-todo-layout.no-detail {
     grid-template-columns: 1fr;
+  }
+  .ms-todo-resizer {
+    align-self: stretch;
+    min-height: 240px;
+    cursor: col-resize;
+    display: flex;
+    justify-content: center;
+    position: relative;
+    user-select: none;
+    touch-action: none;
+  }
+  .ms-todo-resizer::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: transparent;
+    transition: background 0.15s;
+  }
+  .ms-todo-resizer:hover::before,
+  .ms-todo-resizer.is-resizing::before {
+    background: var(--primary-soft);
+  }
+  .ms-todo-resizer-grip {
+    position: sticky;
+    top: 50vh;
+    width: 4px;
+    height: 46px;
+    border-radius: 999px;
+    background: var(--border);
+    transition: background 0.15s, width 0.15s, box-shadow 0.15s;
+    margin-top: 24px;
+    z-index: 2;
+  }
+  .ms-todo-resizer:hover .ms-todo-resizer-grip,
+  .ms-todo-resizer.is-resizing .ms-todo-resizer-grip {
+    width: 5px;
+    background: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  body.is-resizing-todo-pane,
+  body.is-resizing-todo-pane * {
+    cursor: col-resize !important;
+    user-select: none !important;
   }
   .ms-todo-list-pane {
     display: flex;
@@ -2489,6 +2572,10 @@
   @media (max-width: 960px) {
     .ms-todo-layout {
       grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .ms-todo-resizer {
+      display: none;
     }
     .ms-todo-detail-pane {
       position: static;
@@ -2525,7 +2612,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.60</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.62</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2562,7 +2649,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.60 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.62 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -2608,6 +2695,8 @@
 const STORAGE_KEY = 'workflow_manager_data_v1';
 const THEME_KEY = 'workflow_manager_theme_v1';
 const LAST_VIEW_KEY = 'workflow_manager_last_view_v1';
+const TODO_DETAIL_WIDTH_KEY = 'workflow_manager_todo_detail_width_v1';
+const TODO_DETAIL_DEFAULT_WIDTH = 410;
 const VALID_VIEWS = ['today', 'projects', 'tasks', 'assignees', 'calendar', 'notes', 'time', 'reports', 'settings'];
 const IDB_NAME = 'WorkFlowManagerDB';
 const IDB_STORE = 'appState';
@@ -2675,6 +2764,7 @@ let state = {
     calendarDragTarget: 'planned', // planned | due
     taskViewMode: 'list', // list | todo | kanban
     selectedTodoTaskId: '',
+    todoDetailWidth: TODO_DETAIL_DEFAULT_WIDTH,
     showArchivedProjects: false,
     taskFilters: { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', defaultApplied: false },
     noteSearch: '',
@@ -2689,6 +2779,7 @@ let state = {
     timeProjectId: '',
     timeEntryType: '', // '' | actual | budgeted | adjustment
     timeGroupBy: 'none', // none | project | date | week | month
+    weeklyBudgetProjectsByWeek: {}, // { 'YYYY-MM-DD' (Monday): [projectId, ...] }
     activeTaskPresetId: '',
     showMoreFilters: false,
     showViewsMenu: false,
@@ -3178,24 +3269,6 @@ function getFirstWorkingDayOfNextMonth(dateStr) {
   if (day === 6) dt.setDate(dt.getDate() + 2);
   else if (day === 0) dt.setDate(dt.getDate() + 1);
   return formatLocalDate(dt);
-}
-
-function getRemainingMonthWeekdays(fromDateStr = todayStr()) {
-  const parts = String(fromDateStr || todayStr()).split('-').map(Number);
-  const start = (parts.length === 3 && !parts.some(isNaN))
-    ? new Date(parts[0], parts[1] - 1, parts[2])
-    : new Date();
-  const lastOfMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0);
-  const days = [];
-  const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  while (cur <= lastOfMonth) {
-    const dow = cur.getDay();
-    if (dow >= 1 && dow <= 5) {
-      days.push(formatLocalDate(cur));
-    }
-    cur.setDate(cur.getDate() + 1);
-  }
-  return days;
 }
 
 function getActualSecondsForTask(taskId, includeSubtasks = true) {
@@ -5046,6 +5119,82 @@ function closeTodoDetailPane() {
   refreshTaskResults();
 }
 
+function getSavedTodoDetailWidth() {
+  const inState = Number(state.ui.todoDetailWidth);
+  if (Number.isFinite(inState) && inState >= 300) return inState;
+  try {
+    const raw = Number(localStorage.getItem(TODO_DETAIL_WIDTH_KEY));
+    if (Number.isFinite(raw) && raw >= 300) {
+      state.ui.todoDetailWidth = raw;
+      return raw;
+    }
+  } catch (e) {}
+  return TODO_DETAIL_DEFAULT_WIDTH;
+}
+
+function persistTodoDetailWidth(widthPx) {
+  const rounded = Math.round(widthPx);
+  state.ui.todoDetailWidth = rounded;
+  try {
+    localStorage.setItem(TODO_DETAIL_WIDTH_KEY, String(rounded));
+  } catch (e) {}
+}
+
+function resetTodoPaneWidth() {
+  persistTodoDetailWidth(TODO_DETAIL_DEFAULT_WIDTH);
+  const layoutEl = document.getElementById('msTodoLayout');
+  if (layoutEl) {
+    layoutEl.style.setProperty('--todo-detail-w', `${TODO_DETAIL_DEFAULT_WIDTH}px`);
+  }
+  showToast('To-Do subtasks panel width reset');
+}
+
+function startTodoPaneResize(event) {
+  if (event.type === 'mousedown' && event.button !== 0) return;
+  const layoutEl = document.getElementById('msTodoLayout');
+  const detailEl = layoutEl ? layoutEl.querySelector('.ms-todo-detail-pane') : null;
+  const resizerEl = event.currentTarget;
+  if (!layoutEl || !detailEl) return;
+
+  event.preventDefault();
+  const isTouch = event.type === 'touchstart';
+  const startX = isTouch ? event.touches[0].clientX : event.clientX;
+  const startWidth = detailEl.getBoundingClientRect().width;
+  const layoutRect = layoutEl.getBoundingClientRect();
+  const minWidth = 300;
+  const maxWidth = Math.max(360, Math.floor(layoutRect.width - 234));
+
+  document.body.classList.add('is-resizing-todo-pane');
+  if (resizerEl) resizerEl.classList.add('is-resizing');
+
+  let latestWidth = startWidth;
+
+  const onMove = (moveEv) => {
+    const clientX = moveEv.type === 'touchmove' ? moveEv.touches[0].clientX : moveEv.clientX;
+    // Dragging left makes the right-hand detail/subtasks pane wider
+    const delta = startX - clientX;
+    latestWidth = Math.max(minWidth, Math.min(maxWidth, startWidth + delta));
+    layoutEl.style.setProperty('--todo-detail-w', `${Math.round(latestWidth)}px`);
+  };
+
+  const onEnd = () => {
+    document.body.classList.remove('is-resizing-todo-pane');
+    if (resizerEl) resizerEl.classList.remove('is-resizing');
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onEnd);
+    window.removeEventListener('touchmove', onMove);
+    window.removeEventListener('touchend', onEnd);
+    window.removeEventListener('touchcancel', onEnd);
+    persistTodoDetailWidth(latestWidth);
+  };
+
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onEnd);
+  window.addEventListener('touchmove', onMove, { passive: true });
+  window.addEventListener('touchend', onEnd);
+  window.addEventListener('touchcancel', onEnd);
+}
+
 function addQuickTodoSubtask(e, taskId) {
   e.preventDefault();
   const inp = document.getElementById('todoQuickStepInput');
@@ -5242,11 +5391,26 @@ function renderTodoView(tasks) {
     `;
   }
 
+  const detailWidthPx = getSavedTodoDetailWidth();
+  const resizerHtml = selectedTask ? `
+      <div class="ms-todo-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Drag to resize subtasks panel"
+        title="Drag left or right to resize the subtasks panel • Double-click to reset"
+        onmousedown="startTodoPaneResize(event)"
+        ontouchstart="startTodoPaneResize(event)"
+        ondblclick="resetTodoPaneWidth()">
+        <span class="ms-todo-resizer-grip"></span>
+      </div>
+  ` : '';
+
   return `
-    <div class="ms-todo-layout ${selectedTask ? '' : 'no-detail'}">
+    <div class="ms-todo-layout ${selectedTask ? '' : 'no-detail'}" id="msTodoLayout" style="--todo-detail-w:${detailWidthPx}px;">
       <div class="ms-todo-list-pane">
         ${rowsHtml}
       </div>
+      ${resizerHtml}
       ${detailHtml}
     </div>
   `;
@@ -8423,82 +8587,397 @@ function getTimeTrackerWeekInfoForDate(refDateStr) {
   return { start, end, dates, label };
 }
 
+function getWeeklySummaryPinnedProjects(weekStart) {
+  if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
+    state.ui.weeklyBudgetProjectsByWeek = {};
+  }
+  const arr = state.ui.weeklyBudgetProjectsByWeek[weekStart];
+  return Array.isArray(arr) ? arr : [];
+}
+
+function addProjectToWeeklySummary(weekStart) {
+  const sel = document.getElementById('ttSummaryAddProjectSelect');
+  const projId = sel ? sel.value : '';
+  if (!projId) return;
+  if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
+    state.ui.weeklyBudgetProjectsByWeek = {};
+  }
+  if (!Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) {
+    state.ui.weeklyBudgetProjectsByWeek[weekStart] = [];
+  }
+  if (!state.ui.weeklyBudgetProjectsByWeek[weekStart].includes(projId)) {
+    state.ui.weeklyBudgetProjectsByWeek[weekStart].push(projId);
+  }
+  render();
+  setTimeout(() => {
+    const firstInp = document.querySelector(`.tt-bud-input[data-tt-proj="${CSS.escape(projId)}"]`);
+    if (firstInp) {
+      firstInp.focus();
+      firstInp.select();
+    }
+  }, 20);
+}
+
+function removeProjectFromWeeklySummary(weekStart, projId) {
+  if (!state.ui.weeklyBudgetProjectsByWeek || !Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) return;
+  state.ui.weeklyBudgetProjectsByWeek[weekStart] = state.ui.weeklyBudgetProjectsByWeek[weekStart].filter(id => id !== projId);
+  render();
+}
+
+function formatMatrixSubBreakdown(actSec, budSec, budgetOnlyMode = false) {
+  if (budgetOnlyMode) {
+    return actSec !== 0 ? `<div class="tt-cell-sub">${(actSec / 3600).toFixed(2)}h act</div>` : '';
+  }
+  if (budSec > 0 && actSec !== 0) {
+    return `<div class="tt-cell-sub">${(actSec / 3600).toFixed(2)}a + <span style="color:var(--budgeted);">${(budSec / 3600).toFixed(2)}b</span></div>`;
+  }
+  if (budSec > 0) {
+    return `<div class="tt-cell-sub" style="color:var(--budgeted);">🔮 budgeted</div>`;
+  }
+  return '';
+}
+
+function onWeeklyBudgetInput(inputEl) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value ?? '').trim();
+  const hrs = raw === '' ? 0 : Math.max(0, Math.min(24, Number(raw) || 0));
+  inputEl.classList.toggle('has-val', hrs > 0);
+  const inner = inputEl.closest('.tt-matrix-cell-inner');
+  if (inner) inner.classList.toggle('has-bud', hrs > 0);
+  recalcWeeklySummaryTotalsDOM();
+}
+
+function onWeeklyBudgetKeydown(event, inputEl) {
+  if (!inputEl) return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const allInputs = Array.from(document.querySelectorAll('#ttWeeklySummaryTable .tt-bud-input'));
+    const idx = allInputs.indexOf(inputEl);
+    commitWeeklyBudgetInput(inputEl);
+    if (idx >= 0 && idx + 1 < allInputs.length) {
+      allInputs[idx + 1].focus();
+      allInputs[idx + 1].select();
+    } else {
+      inputEl.blur();
+    }
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    const saved = inputEl.dataset.savedVal ?? '';
+    inputEl.value = saved;
+    onWeeklyBudgetInput(inputEl);
+    inputEl.blur();
+  }
+}
+
+function commitWeeklyBudgetInput(inputEl) {
+  if (!inputEl) return;
+  const projectId = inputEl.dataset.ttProj || '';
+  const dateStr = inputEl.dataset.ttDate || '';
+  if (!projectId || !dateStr) return;
+
+  const raw = String(inputEl.value ?? '').trim();
+  let hrs = raw === '' ? 0 : Number(raw);
+  if (!Number.isFinite(hrs) || hrs < 0) hrs = 0;
+  if (hrs > 24) hrs = 24;
+  const secs = Math.round(hrs * 3600);
+  const normDisplay = secs > 0 ? String(Number((secs / 3600).toFixed(2))) : '';
+
+  const prevSaved = inputEl.dataset.savedVal ?? '';
+  inputEl.value = normDisplay;
+  inputEl.dataset.savedVal = normDisplay;
+  inputEl.classList.toggle('has-val', secs > 0);
+  const inner = inputEl.closest('.tt-matrix-cell-inner');
+  if (inner) inner.classList.toggle('has-bud', secs > 0);
+
+  if (normDisplay === prevSaved) {
+    recalcWeeklySummaryTotalsDOM();
+    return;
+  }
+
+  const matching = state.timeEntries.filter(e =>
+    getTimeEntryType(e) === 'budgeted' &&
+    e.projectId === projectId &&
+    getEffectiveTimeEntryDate(e.date) === dateStr
+  );
+
+  if (secs <= 0) {
+    if (matching.length > 0) {
+      const dropIds = new Set(matching.map(e => e.id));
+      state.timeEntries = state.timeEntries.filter(e => !dropIds.has(e.id));
+    }
+  } else if (matching.length > 0) {
+    matching[0].durationSeconds = secs;
+    matching[0].date = dateStr;
+    matching[0].reconciled = false;
+    if (matching.length > 1) {
+      const dropIds = new Set(matching.slice(1).map(e => e.id));
+      state.timeEntries = state.timeEntries.filter(e => !dropIds.has(e.id));
+    }
+  } else {
+    const proj = getProject(projectId);
+    state.timeEntries.unshift({
+      id: uid('time'),
+      projectId,
+      taskId: '',
+      subtaskId: null,
+      entryType: 'budgeted',
+      reconciled: false,
+      billable: Boolean(proj ? proj.billable : true),
+      date: dateStr,
+      durationSeconds: secs,
+      note: 'Month-end budgeted'
+    });
+  }
+
+  // Keep project pinned in this week so clearing to 0 doesn't make the row vanish unexpectedly
+  const tableEl = document.getElementById('ttWeeklySummaryTable');
+  const weekStart = tableEl ? tableEl.dataset.weekStart : '';
+  if (weekStart && projectId !== '__unknown__') {
+    if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
+      state.ui.weeklyBudgetProjectsByWeek = {};
+    }
+    if (!Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) {
+      state.ui.weeklyBudgetProjectsByWeek[weekStart] = [];
+    }
+    if (!state.ui.weeklyBudgetProjectsByWeek[weekStart].includes(projectId)) {
+      state.ui.weeklyBudgetProjectsByWeek[weekStart].push(projectId);
+    }
+  }
+
+  saveState();
+  recalcWeeklySummaryTotalsDOM();
+  refreshTimeTrackerLowerSections();
+}
+
+function recalcWeeklySummaryTotalsDOM() {
+  const table = document.getElementById('ttWeeklySummaryTable');
+  if (!table) return;
+  const budgetOnlyMode = table.dataset.budgetOnly === '1';
+  const dayDates = (table.dataset.dates || '').split(',').filter(Boolean);
+  const dayAct = {};
+  const dayBud = {};
+  dayDates.forEach(d => {
+    dayAct[d] = 0;
+    dayBud[d] = 0;
+  });
+
+  let grandAct = 0;
+  let grandBud = 0;
+
+  table.querySelectorAll('tbody tr[data-tt-row-proj]').forEach(tr => {
+    const rowIdx = tr.dataset.ttRowIdx;
+    let rowAct = 0;
+    let rowBud = 0;
+
+    tr.querySelectorAll('td[data-tt-cell-date]').forEach(td => {
+      const dStr = td.dataset.ttCellDate;
+      const actSec = Number(td.dataset.ttActSec || 0);
+      const inp = td.querySelector('.tt-bud-input');
+      let budSec = 0;
+      if (inp) {
+        const hrs = Math.max(0, Math.min(24, Number(inp.value || 0)));
+        budSec = Math.round(hrs * 3600);
+      } else {
+        budSec = Number(td.dataset.ttBudSec || 0);
+      }
+      rowAct += actSec;
+      rowBud += budSec;
+      if (dayAct[dStr] !== undefined) dayAct[dStr] += actSec;
+      if (dayBud[dStr] !== undefined) dayBud[dStr] += budSec;
+    });
+
+    grandAct += rowAct;
+    grandBud += rowBud;
+
+    const rowDisplaySec = budgetOnlyMode ? rowBud : (rowAct + rowBud);
+    const rowTotalEl = document.getElementById(`ttRowTotal_${rowIdx}`);
+    if (rowTotalEl) {
+      rowTotalEl.innerHTML = `<div>${(rowDisplaySec / 3600).toFixed(2)}h</div>${formatMatrixSubBreakdown(rowAct, rowBud, budgetOnlyMode)}`;
+      rowTotalEl.title = `Total: ${formatDuration(rowDisplaySec)} (Actual/Adj: ${(rowAct / 3600).toFixed(2)}h, Budgeted: ${(rowBud / 3600).toFixed(2)}h)`;
+    }
+
+    const budBadgeEl = document.getElementById(`ttRowBudBadge_${rowIdx}`);
+    if (budBadgeEl) {
+      if (rowBud > 0) {
+        budBadgeEl.style.display = 'inline-flex';
+        budBadgeEl.textContent = `🔮 ${(rowBud / 3600).toFixed(2)}h bud`;
+      } else {
+        budBadgeEl.style.display = 'none';
+      }
+    }
+  });
+
+  dayDates.forEach(dStr => {
+    const aSec = dayAct[dStr] || 0;
+    const bSec = dayBud[dStr] || 0;
+    const dispSec = budgetOnlyMode ? bSec : (aSec + bSec);
+    const dispHrs = dispSec / 3600;
+    const dayCell = document.getElementById(`ttDayTotal_${dStr}`);
+    if (dayCell) {
+      if (dispSec !== 0 || bSec > 0) {
+        const colorStyle = !budgetOnlyMode && dispSec !== 0
+          ? (Math.abs(dispHrs - 8) < 0.01 ? 'color:var(--success);' : (dispHrs > 8 ? 'color:var(--warning);' : ''))
+          : (bSec > 0 ? 'color:var(--budgeted);' : '');
+        dayCell.innerHTML = `<div style="${colorStyle}">${dispHrs.toFixed(2)}h</div>${formatMatrixSubBreakdown(aSec, bSec, budgetOnlyMode)}`;
+        dayCell.title = `${dStr}: ${formatDuration(dispSec)} (Actual/Adj: ${(aSec / 3600).toFixed(2)}h, Budgeted: ${(bSec / 3600).toFixed(2)}h)`;
+      } else {
+        dayCell.innerHTML = `<span style="opacity:0.45;">—</span>`;
+        dayCell.title = '';
+      }
+    }
+  });
+
+  const grandDispSec = budgetOnlyMode ? grandBud : (grandAct + grandBud);
+  const grandEl = document.getElementById('ttGrandTotal');
+  if (grandEl) {
+    grandEl.innerHTML = `<div>${(grandDispSec / 3600).toFixed(2)}h</div>${formatMatrixSubBreakdown(grandAct, grandBud, budgetOnlyMode)}`;
+    grandEl.title = `Week Grand Total: ${formatDuration(grandDispSec)} (Actual/Adj: ${(grandAct / 3600).toFixed(2)}h, Budgeted: ${(grandBud / 3600).toFixed(2)}h)`;
+  }
+
+  const hdrSummaryEl = document.getElementById('ttWeekHeaderSummary');
+  if (hdrSummaryEl) {
+    hdrSummaryEl.innerHTML = `
+      Week Total: <strong style="color:var(--text);">${formatDuration(grandDispSec)} (${(grandDispSec / 3600).toFixed(2)}h)</strong>
+      ${grandBud > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 ${(grandBud / 3600).toFixed(2)}h budgeted</span>` : ''}
+    `;
+  }
+}
+
 function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
   const today = todayStr();
-  const weekEntries = state.timeEntries
+  const canEditBudget = (typeFilter === '' || typeFilter === 'budgeted');
+  const budgetOnlyMode = (typeFilter === 'budgeted');
+
+  // Gather all entries in this week (respecting projFilter) so actual hours are ALWAYS available alongside budgeted inputs
+  const allWeekEntries = state.timeEntries
     .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
     .filter(e => {
       if (e.effectiveDate < weekInfo.start || e.effectiveDate > weekInfo.end) return false;
       if (projFilter && e.projectId !== projFilter) return false;
-      if (typeFilter && getTimeEntryType(e) !== typeFilter) return false;
       return true;
     });
 
-  // Build project x date matrix (rolling Actual + Budgeted + Adjustment into the same project row)
   const projMap = new Map();
-  const dayTotals = {};
-  const dayBudgetTotals = {};
-  weekInfo.dates.forEach(d => {
-    dayTotals[d.dateStr] = 0;
-    dayBudgetTotals[d.dateStr] = 0;
-  });
-  let grandTotalSec = 0;
-  let grandBudgetSec = 0;
-
-  weekEntries.forEach(e => {
-    const pKey = e.projectId || '__unknown__';
+  const ensureProjRow = (pId) => {
+    const pKey = pId || '__unknown__';
     if (!projMap.has(pKey)) {
-      const p = getProject(e.projectId);
+      const p = pKey !== '__unknown__' ? getProject(pKey) : null;
       const dayMap = {};
-      weekInfo.dates.forEach(d => { dayMap[d.dateStr] = { sec: 0, billSec: 0, budgetSec: 0 }; });
+      weekInfo.dates.forEach(d => { dayMap[d.dateStr] = { actSec: 0, budSec: 0, filteredSec: 0, billSec: 0 }; });
       projMap.set(pKey, {
         key: pKey,
         name: p ? p.name : 'Unknown Project',
         days: dayMap,
-        totalSec: 0,
+        actSec: 0,
+        budSec: 0,
+        filteredSec: 0,
         billSec: 0,
-        budgetSec: 0
+        isPinned: false
       });
     }
-    const row = projMap.get(pKey);
-    const dur = e.durationSeconds || 0;
-    const isBud = getTimeEntryType(e) === 'budgeted';
-    if (row.days[e.effectiveDate]) {
-      row.days[e.effectiveDate].sec += dur;
-      if (e.billable) row.days[e.effectiveDate].billSec += dur;
-      if (isBud) row.days[e.effectiveDate].budgetSec += dur;
-    }
-    row.totalSec += dur;
-    if (e.billable) row.billSec += dur;
-    if (isBud) row.budgetSec += dur;
-    if (dayTotals[e.effectiveDate] !== undefined) dayTotals[e.effectiveDate] += dur;
-    if (isBud && dayBudgetTotals[e.effectiveDate] !== undefined) dayBudgetTotals[e.effectiveDate] += dur;
-    grandTotalSec += dur;
-    if (isBud) grandBudgetSec += dur;
+    return projMap.get(pKey);
+  };
+
+  const dayActTotals = {};
+  const dayBudTotals = {};
+  const dayFilteredTotals = {};
+  weekInfo.dates.forEach(d => {
+    dayActTotals[d.dateStr] = 0;
+    dayBudTotals[d.dateStr] = 0;
+    dayFilteredTotals[d.dateStr] = 0;
   });
 
-  const rows = Array.from(projMap.values()).sort((a, b) => b.totalSec - a.totalSec || a.name.localeCompare(b.name));
+  allWeekEntries.forEach(e => {
+    const eType = getTimeEntryType(e);
+    const isBud = eType === 'budgeted';
+    const matchesFilter = !typeFilter || eType === typeFilter;
+
+    // If viewing Actual Only or Variance Adj Only, skip entries that don't match the filter
+    if (!canEditBudget && !matchesFilter) return;
+
+    const row = ensureProjRow(e.projectId);
+    const dur = e.durationSeconds || 0;
+    const cell = row.days[e.effectiveDate];
+
+    if (isBud) {
+      if (cell) cell.budSec += dur;
+      row.budSec += dur;
+      if (dayBudTotals[e.effectiveDate] !== undefined) dayBudTotals[e.effectiveDate] += dur;
+    } else {
+      if (cell) cell.actSec += dur;
+      row.actSec += dur;
+      if (dayActTotals[e.effectiveDate] !== undefined) dayActTotals[e.effectiveDate] += dur;
+    }
+
+    if (matchesFilter) {
+      if (cell) cell.filteredSec += dur;
+      row.filteredSec += dur;
+      if (dayFilteredTotals[e.effectiveDate] !== undefined) dayFilteredTotals[e.effectiveDate] += dur;
+      if (e.billable) {
+        if (cell) cell.billSec += dur;
+        row.billSec += dur;
+      }
+    }
+  });
+
+  // Include pinned projects added by the user to this week's matrix
+  if (canEditBudget) {
+    const pinned = getWeeklySummaryPinnedProjects(weekInfo.start);
+    pinned.forEach(pid => {
+      if (projFilter && pid !== projFilter) return;
+      const proj = getProject(pid);
+      if (!proj) return;
+      const row = ensureProjRow(pid);
+      row.isPinned = true;
+    });
+  }
+
+  // If filtering strictly to Budgeted Only, drop rows that have neither budgeted hours nor are pinned
+  let rows = Array.from(projMap.values());
+  if (budgetOnlyMode) {
+    rows = rows.filter(r => r.budSec > 0 || r.isPinned);
+  }
+  rows.sort((a, b) => {
+    const aTot = budgetOnlyMode ? a.budSec : (canEditBudget ? (a.actSec + a.budSec) : a.filteredSec);
+    const bTot = budgetOnlyMode ? b.budSec : (canEditBudget ? (b.actSec + b.budSec) : b.filteredSec);
+    if (bTot !== aTot) return bTot - aTot;
+    return a.name.localeCompare(b.name);
+  });
+
+  const grandActSec = rows.reduce((s, r) => s + r.actSec, 0);
+  const grandBudSec = rows.reduce((s, r) => s + r.budSec, 0);
+  const grandFilteredSec = rows.reduce((s, r) => s + r.filteredSec, 0);
+  const grandDisplaySec = budgetOnlyMode ? grandBudSec : (canEditBudget ? (grandActSec + grandBudSec) : grandFilteredSec);
+
+  // Build available projects list for "+ Add Project" dropdown inside Weekly Summary
+  const shownProjIds = new Set(rows.map(r => r.key));
+  const candidateProjects = state.projects
+    .filter(p => !p.archived && (!projFilter || p.id === projFilter) && !shownProjIds.has(p.id))
+    .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.name.localeCompare(b.name));
+
+  const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
 
   return `
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header">
         <div>
           <div class="card-title">📊 Weekly Summary (Projects × Dates)</div>
-          <div class="field-hint">${esc(weekInfo.label)}${projFilter ? ` • Filtered to ${esc(getProject(projFilter)?.name || 'Project')}` : ''}${grandBudgetSec > 0 ? ` • <span style="color:var(--budgeted);font-weight:600;">Dotted violet = includes budgeted hours</span>` : ''}</div>
+          <div class="field-hint">${esc(weekInfo.label)}${projFilter ? ` • Filtered to ${esc(getProject(projFilter)?.name || 'Project')}` : ''}${canEditBudget ? ` • Record month-end budgeted hours directly in the matrix` : ''}</div>
         </div>
-        <div style="font-size:0.82rem;color:var(--text-muted);">
-          Week Total: <strong style="color:var(--text);">${formatDuration(grandTotalSec)} (${(grandTotalSec / 3600).toFixed(2)}h)</strong>
-          ${grandBudgetSec > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 ${(grandBudgetSec / 3600).toFixed(2)}h budgeted</span>` : ''}
+        <div id="ttWeekHeaderSummary" style="font-size:0.82rem;color:var(--text-muted);">
+          Week Total: <strong style="color:var(--text);">${formatDuration(grandDisplaySec)} (${(grandDisplaySec / 3600).toFixed(2)}h)</strong>
+          ${grandBudSec > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 ${(grandBudSec / 3600).toFixed(2)}h budgeted</span>` : ''}
         </div>
       </div>
-      ${rows.length === 0 ? `<div class="empty-state" style="padding:22px 16px;">No time logged for this week${projFilter ? ' and project' : ''}.</div>` : `
+
+      ${rows.length === 0 ? `<div class="empty-state" style="padding:18px 16px;">No time logged for this week${projFilter ? ' and project' : ''}.${canEditBudget ? ' Use <strong>+ Add Project</strong> below to enter month-end budgeted hours directly on the matrix.' : ''}</div>` : `
         <div class="table-wrap">
-          <table class="tt-summary-table">
+          <table class="tt-summary-table" id="ttWeeklySummaryTable" data-week-start="${weekInfo.start}" data-dates="${datesCsv}" data-budget-only="${budgetOnlyMode ? '1' : '0'}">
             <thead>
               <tr>
                 <th>Project</th>
-                ${weekInfo.dates.map(d => `
-                  <th class="${d.dateStr === today ? 'is-today-col' : ''}">
+                ${weekInfo.dates.map((d, idx) => `
+                  <th class="${d.dateStr === today ? 'is-today-col' : ''} ${idx >= 5 ? 'is-weekend-col' : ''}">
                     <div>${d.dayName}</div>
                     <div style="font-size:0.68rem;font-weight:500;opacity:0.8;">${d.shortDate}</div>
                   </th>
@@ -8507,38 +8986,109 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
               </tr>
             </thead>
             <tbody>
-              ${rows.map(r => `
-                <tr>
-                  <td>
-                    <strong>📁 ${esc(r.name)}</strong>
-                    ${r.budgetSec > 0 ? ` <span class="badge b-budgeted" style="font-size:0.66rem;" title="Includes ${(r.budgetSec / 3600).toFixed(2)}h budgeted">🔮 ${(r.budgetSec / 3600).toFixed(2)}h bud</span>` : ''}
-                  </td>
-                  ${weekInfo.dates.map(d => {
-                    const cell = r.days[d.dateStr];
-                    const hasVal = cell && cell.sec !== 0;
-                    const hasBud = cell && cell.budgetSec > 0;
-                    const actPart = cell ? (cell.sec - cell.budgetSec) : 0;
-                    const tip = hasVal
-                      ? `${r.name} on ${d.dateStr}: ${formatDuration(cell.sec)} (Actual/Adj: ${(actPart / 3600).toFixed(2)}h, Budgeted: ${(cell.budgetSec / 3600).toFixed(2)}h, Billable: ${(cell.billSec / 3600).toFixed(2)}h)`
-                      : '';
-                    return `<td class="${d.dateStr === today ? 'is-today-col' : ''}" title="${esc(tip)}">${hasVal ? `<span class="${hasBud ? 'tt-cell-has-budget' : ''}">${(cell.sec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
-                  }).join('')}
-                  <td class="tt-row-total" title="${esc(r.name)}: ${formatDuration(r.totalSec)}">${(r.totalSec / 3600).toFixed(2)}h</td>
-                </tr>
-              `).join('')}
+              ${rows.map((r, rIdx) => {
+                const rowDispSec = budgetOnlyMode ? r.budSec : (canEditBudget ? (r.actSec + r.budSec) : r.filteredSec);
+                const canRemoveEmpty = canEditBudget && r.isPinned && r.actSec === 0 && r.budSec === 0 && r.key !== '__unknown__';
+                return `
+                  <tr data-tt-row-proj="${esc(r.key)}" data-tt-row-idx="${rIdx}">
+                    <td>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <strong>📁 ${esc(r.name)}</strong>
+                        <span class="badge b-budgeted" id="ttRowBudBadge_${rIdx}" style="font-size:0.66rem;${r.budSec > 0 ? '' : 'display:none;'}" title="Budgeted hours this week">🔮 ${(r.budSec / 3600).toFixed(2)}h bud</span>
+                        ${canRemoveEmpty ? `<button type="button" class="btn btn-xs btn-ghost" style="color:var(--text-muted);padding:1px 5px;" onclick="removeProjectFromWeeklySummary('${weekInfo.start}', '${esc(r.key)}')" title="Remove empty project row">✕</button>` : ''}
+                      </div>
+                    </td>
+                    ${weekInfo.dates.map((d, dIdx) => {
+                      const cell = r.days[d.dateStr] || { actSec: 0, budSec: 0, filteredSec: 0, billSec: 0 };
+                      const isWeekend = dIdx >= 5;
+                      const isTod = d.dateStr === today;
+                      if (!canEditBudget) {
+                        const sec = cell.filteredSec;
+                        const tip = sec !== 0 ? `${r.name} on ${d.dateStr}: ${formatDuration(sec)}` : '';
+                        return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}" title="${esc(tip)}">${sec !== 0 ? `<span>${(sec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
+                      }
+                      if (isWeekend || r.key === '__unknown__') {
+                        const totalSec = budgetOnlyMode ? cell.budSec : (cell.actSec + cell.budSec);
+                        return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}">${totalSec !== 0 ? `<span>${(totalSec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.4;">—</span>'}</td>`;
+                      }
+                      const actSec = cell.actSec;
+                      const budSec = cell.budSec;
+                      const budHrs = budSec / 3600;
+                      const budValStr = budSec > 0 ? String(Number(budHrs.toFixed(2))) : '';
+                      const tip = `${r.name} on ${d.dateStr}: Actual/Adj ${(actSec / 3600).toFixed(2)}h, Budgeted ${budHrs.toFixed(2)}h`;
+                      return `
+                        <td class="${isTod ? 'is-today-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${actSec}" data-tt-bud-sec="${budSec}" title="${esc(tip)}">
+                          <div class="tt-matrix-cell-inner ${budSec > 0 ? 'has-bud' : ''}">
+                            ${actSec !== 0 ? `<span class="tt-act-chip" title="Actual/Adj logged: ${formatDuration(actSec)}">${(actSec / 3600).toFixed(2)}h</span><span class="tt-plus-sep">+</span>` : ''}
+                            <input type="number"
+                              class="tt-bud-input ${budSec > 0 ? 'has-val' : ''}"
+                              data-tt-proj="${esc(r.key)}"
+                              data-tt-date="${d.dateStr}"
+                              data-saved-val="${budValStr}"
+                              min="0" max="24" step="0.25"
+                              value="${budValStr}"
+                              placeholder="—"
+                              aria-label="Budgeted hours for ${esc(r.name)} on ${d.dateStr}"
+                              oninput="onWeeklyBudgetInput(this)"
+                              onchange="commitWeeklyBudgetInput(this)"
+                              onkeydown="onWeeklyBudgetKeydown(event, this)" />
+                          </div>
+                        </td>
+                      `;
+                    }).join('')}
+                    <td class="tt-row-total" id="ttRowTotal_${rIdx}" title="${esc(r.name)}: ${formatDuration(rowDispSec)} (Actual/Adj: ${(r.actSec / 3600).toFixed(2)}h, Budgeted: ${(r.budSec / 3600).toFixed(2)}h)">
+                      <div>${(rowDispSec / 3600).toFixed(2)}h</div>
+                      ${canEditBudget ? formatMatrixSubBreakdown(r.actSec, r.budSec, budgetOnlyMode) : ''}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
               <tr class="tt-total-row">
                 <td>Daily Total</td>
-                ${weekInfo.dates.map(d => {
-                  const sec = dayTotals[d.dateStr] || 0;
-                  const bSec = dayBudgetTotals[d.dateStr] || 0;
-                  return `<td class="${d.dateStr === today ? 'is-today-col' : ''}" title="${d.dateStr}: ${formatDuration(sec)}${bSec > 0 ? ` (incl. ${(bSec/3600).toFixed(2)}h budgeted)` : ''}">${sec !== 0 ? `<span class="${bSec > 0 ? 'tt-cell-has-budget' : ''}">${(sec / 3600).toFixed(2)}h</span>` : '<span style="opacity:0.45;">—</span>'}</td>`;
+                ${weekInfo.dates.map((d, dIdx) => {
+                  const isWeekend = dIdx >= 5;
+                  const aSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.actSec) || 0), 0);
+                  const bSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.budSec) || 0), 0);
+                  const fSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.filteredSec) || 0), 0);
+                  const dispSec = budgetOnlyMode ? bSec : (canEditBudget ? (aSec + bSec) : fSec);
+                  const dispHrs = dispSec / 3600;
+                  const colorStyle = canEditBudget && !budgetOnlyMode && dispSec !== 0
+                    ? (Math.abs(dispHrs - 8) < 0.01 ? 'color:var(--success);' : (dispHrs > 8 ? 'color:var(--warning);' : ''))
+                    : (bSec > 0 && budgetOnlyMode ? 'color:var(--budgeted);' : '');
+                  return `
+                    <td class="${d.dateStr === today ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" id="ttDayTotal_${d.dateStr}" title="${d.dateStr}: ${formatDuration(dispSec)}${canEditBudget ? ` (Actual/Adj: ${(aSec / 3600).toFixed(2)}h, Budgeted: ${(bSec / 3600).toFixed(2)}h)` : ''}">
+                      ${(dispSec !== 0 || bSec > 0)
+                        ? `<div style="${colorStyle}">${dispHrs.toFixed(2)}h</div>${canEditBudget ? formatMatrixSubBreakdown(aSec, bSec, budgetOnlyMode) : ''}`
+                        : '<span style="opacity:0.45;">—</span>'}
+                    </td>
+                  `;
                 }).join('')}
-                <td class="tt-row-total" title="Week Grand Total: ${formatDuration(grandTotalSec)}">${(grandTotalSec / 3600).toFixed(2)}h</td>
+                <td class="tt-row-total" id="ttGrandTotal" title="Week Grand Total: ${formatDuration(grandDisplaySec)}">
+                  <div>${(grandDisplaySec / 3600).toFixed(2)}h</div>
+                  ${canEditBudget ? formatMatrixSubBreakdown(grandActSec, grandBudSec, budgetOnlyMode) : ''}
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       `}
+
+      ${canEditBudget ? `
+        <div class="tt-summary-footer">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="ttSummaryAddProjectSelect" style="width:auto;min-width:200px;max-width:280px;padding:5px 9px;font-size:0.82rem;" ${candidateProjects.length === 0 ? 'disabled' : ''}>
+              ${candidateProjects.length > 0
+                ? candidateProjects.map(p => `<option value="${p.id}">📁 ${p.isDefault ? '⭐ ' : ''}${esc(p.name)}</option>`).join('')
+                : `<option value="">All active projects shown</option>`}
+            </select>
+            <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateProjects.length === 0 ? 'disabled' : ''}>+ Add Project</button>
+          </div>
+          <div class="day-legend">
+            <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual</span>
+            <span><span class="day-legend-dot" style="background:var(--budgeted)"></span>Budgeted (Mon–Fri, auto-saves)</span>
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
 }
@@ -8561,7 +9111,6 @@ function renderUnreconciledBudgetsBanner(weekInfo = null, projFilter = '', typeF
   if (unreconciled.length === 0) return '';
 
   const pastOrToday = unreconciled.filter(e => getEffectiveTimeEntryDate(e.date) <= today);
-  const upcoming = unreconciled.filter(e => getEffectiveTimeEntryDate(e.date) > today);
 
   return `
     <div class="reconcile-banner">
@@ -8598,19 +9147,7 @@ function renderUnreconciledBudgetsBanner(weekInfo = null, projFilter = '', typeF
   `;
 }
 
-function renderTimeTracker(el) {
-  const mode = state.ui.timeRange || 'today';
-  const timeOffset = Number(state.ui.timeOffset || 0);
-  const bounds = getTimeTrackerDateBounds();
-  const today = todayStr();
-  const summaryRefDate = (mode === 'all')
-    ? today
-    : ((mode === 'month' || mode === 'custom') && today >= bounds.start && today <= bounds.end ? today : bounds.start);
-  const weekInfo = getTimeTrackerWeekInfoForDate(summaryRefDate);
-  const projFilter = state.ui.timeProjectId || '';
-  const typeFilter = state.ui.timeEntryType || '';
-  const groupBy = state.ui.timeGroupBy || 'none';
-
+function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFilter, groupBy) {
   const entries = state.timeEntries
     .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
     .filter(e => {
@@ -8625,10 +9162,6 @@ function renderTimeTracker(el) {
   const billSec = entries.filter(e => e.billable).reduce((s, e) => s + (e.durationSeconds || 0), 0);
   const nonBillSec = totalSec - billSec;
   const budgetedSec = entries.filter(e => getTimeEntryType(e) === 'budgeted').reduce((s, e) => s + (e.durationSeconds || 0), 0);
-
-  const rangeHint = mode === 'all'
-    ? 'All recorded dates'
-    : (mode === 'today' ? bounds.start : `${bounds.start} to ${bounds.end}`);
 
   let bodyHtml = '';
   if (entries.length === 0) {
@@ -8693,11 +9226,61 @@ function renderTimeTracker(el) {
     }).join('');
   }
 
+  return `
+    ${renderUnreconciledBudgetsBanner(weekInfo, projFilter, typeFilter)}
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Logged Time Entries (${entries.length})</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.8rem;">
+          ${budgetedSec > 0 ? `<span class="badge b-budgeted">🔮 Budgeted: ${(budgetedSec / 3600).toFixed(2)}h</span>` : ''}
+          <span class="badge b-billable">Billable: ${(billSec / 3600).toFixed(2)}h</span>
+          <span class="badge b-nonbillable">Non-billable: ${(nonBillSec / 3600).toFixed(2)}h</span>
+          <strong>Total: ${formatDuration(totalSec)} (${(totalSec / 3600).toFixed(2)}h)</strong>
+        </div>
+      </div>
+      ${bodyHtml}
+    </div>
+  `;
+}
+
+function refreshTimeTrackerLowerSections() {
+  const wrap = document.getElementById('ttLowerSections');
+  if (!wrap) return;
+  const mode = state.ui.timeRange || 'today';
+  const bounds = getTimeTrackerDateBounds();
+  const today = todayStr();
+  const summaryRefDate = (mode === 'all')
+    ? today
+    : ((mode === 'month' || mode === 'custom') && today >= bounds.start && today <= bounds.end ? today : bounds.start);
+  const weekInfo = getTimeTrackerWeekInfoForDate(summaryRefDate);
+  const projFilter = state.ui.timeProjectId || '';
+  const typeFilter = state.ui.timeEntryType || '';
+  const groupBy = state.ui.timeGroupBy || 'none';
+  wrap.innerHTML = buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFilter, groupBy);
+}
+
+function renderTimeTracker(el) {
+  const mode = state.ui.timeRange || 'today';
+  const timeOffset = Number(state.ui.timeOffset || 0);
+  const bounds = getTimeTrackerDateBounds();
+  const today = todayStr();
+  const summaryRefDate = (mode === 'all')
+    ? today
+    : ((mode === 'month' || mode === 'custom') && today >= bounds.start && today <= bounds.end ? today : bounds.start);
+  const weekInfo = getTimeTrackerWeekInfoForDate(summaryRefDate);
+  const projFilter = state.ui.timeProjectId || '';
+  const typeFilter = state.ui.timeEntryType || '';
+  const groupBy = state.ui.timeGroupBy || 'none';
+
+  const rangeHint = mode === 'all'
+    ? 'All recorded dates'
+    : (mode === 'today' ? bounds.start : `${bounds.start} to ${bounds.end}`);
+
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-      <p class="helper-banner" style="margin:0;">Start a live timer, log actual time, or capture <strong>Budgeted</strong> hours for month-end timesheet submissions.</p>
+      <p class="helper-banner" style="margin:0;">Start a live timer, log actual time, or record month-end <strong>Budgeted</strong> hours directly on the Weekly Summary matrix.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" style="border-color:var(--budgeted);color:var(--budgeted);" onclick="openMonthEndBudgetModal()" title="Quickly plan budgeted hours across remaining weekdays of the month">🔮 Plan Month-End Budget</button>
         <button class="btn btn-primary" onclick="openTimeEntryModal()">+ Add Manual Time Entry</button>
       </div>
     </div>
@@ -8748,24 +9331,13 @@ function renderTimeTracker(el) {
 
     ${renderTimeWeeklySummary(weekInfo, projFilter, typeFilter)}
 
-    ${renderUnreconciledBudgetsBanner(weekInfo, projFilter, typeFilter)}
-
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">Logged Time Entries (${entries.length})</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.8rem;">
-          ${budgetedSec > 0 ? `<span class="badge b-budgeted">🔮 Budgeted: ${(budgetedSec / 3600).toFixed(2)}h</span>` : ''}
-          <span class="badge b-billable">Billable: ${(billSec / 3600).toFixed(2)}h</span>
-          <span class="badge b-nonbillable">Non-billable: ${(nonBillSec / 3600).toFixed(2)}h</span>
-          <strong>Total: ${formatDuration(totalSec)} (${(totalSec / 3600).toFixed(2)}h)</strong>
-        </div>
-      </div>
-      ${bodyHtml}
+    <div id="ttLowerSections">
+      ${buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFilter, groupBy)}
     </div>
   `;
 }
 
-function openTimeEntryModal(entryId = null, defaultType = 'actual') {
+function openTimeEntryModal(entryId = null) {
   if (state.projects.length === 0) {
     alert('Create a project first before logging time.');
     return;
@@ -8776,34 +9348,25 @@ function openTimeEntryModal(entryId = null, defaultType = 'actual') {
   const absSec = Math.abs(rawSec);
   const hrs = e ? Math.floor(absSec / 3600) : 0;
   const mins = e ? Math.round((absSec % 3600) / 60) : 30;
-  const currentType = e ? getTimeEntryType(e) : (defaultType || 'actual');
+  const currentType = e ? getTimeEntryType(e) : 'actual';
   const isProjectOnly = Boolean(e && !e.taskId);
   const defaultTaskId = e ? (e.taskId || '') : (state.tasks[0]?.id || '');
   const defaultProjId = e ? (e.projectId || getTask(e.taskId)?.projectId || '') : (getTask(defaultTaskId)?.projectId || getDefaultProject()?.id || state.projects[0]?.id || '');
 
+  const typeBadgeHtml = currentType === 'budgeted'
+    ? `<span class="badge b-budgeted" style="margin-left:8px;">🔮 Budgeted</span>`
+    : (currentType === 'adjustment' ? `<span class="badge b-adjustment" style="margin-left:8px;">⚖️ Variance Adj</span>` : '');
+
   openModal(`
     <div class="modal-header">
-      <h3>${e ? 'Edit Time Entry' : 'Add Manual Time Entry'}</h3>
+      <div style="display:flex;align-items:center;">
+        <h3>${e ? 'Edit Time Entry' : 'Add Manual Time Entry'}</h3>
+        ${typeBadgeHtml}
+      </div>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
     <form onsubmit="saveTimeEntryForm(event, '${e ? e.id : ''}')">
-      <div class="form-row">
-        <div class="form-group">
-          <label>Entry Type *</label>
-          <select id="teEntryType" onchange="onTimeEntryTypeChange(this.value)">
-            <option value="actual" ${currentType === 'actual' ? 'selected' : ''}>⏱️ Actual Time</option>
-            <option value="budgeted" ${currentType === 'budgeted' ? 'selected' : ''}>🔮 Budgeted (Month-End Timesheet)</option>
-            ${currentType === 'adjustment' ? `<option value="adjustment" selected>⚖️ Variance Adjustment (Next Month)</option>` : ''}
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Date *</label>
-          <input type="date" id="teDate" required value="${esc(e?.date || todayStr())}" />
-        </div>
-      </div>
-      <div id="teBudgetHint" class="field-hint" style="margin:-6px 0 12px;padding:7px 10px;border-radius:7px;background:var(--budgeted-soft);color:var(--budgeted);display:${currentType === 'budgeted' ? 'block' : 'none'};">
-        🔮 <strong>Budgeted mode:</strong> Appears under the same project in Reports in violet, and can be reconciled at the start of next month if actual hours differ.
-      </div>
+      <input type="hidden" id="teEntryType" value="${esc(currentType)}" />
       <div class="form-row">
         <div class="form-group">
           <label>Project *</label>
@@ -8812,7 +9375,13 @@ function openTimeEntryModal(entryId = null, defaultType = 'actual') {
           </select>
         </div>
         <div class="form-group">
-          <label>Task (optional for Budgeted)</label>
+          <label>Date *</label>
+          <input type="date" id="teDate" required value="${esc(e?.date || todayStr())}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Task (optional)</label>
           <select id="teTask" onchange="onTimeTaskChange(this.value)">
             <option value="" ${isProjectOnly || !defaultTaskId ? 'selected' : ''}>None (Project-level)</option>
             ${state.tasks.map(t => {
@@ -8821,11 +9390,19 @@ function openTimeEntryModal(entryId = null, defaultType = 'actual') {
             }).join('')}
           </select>
         </div>
-      </div>
-      <div class="form-row">
         <div class="form-group">
           <label>Subtask (optional)</label>
           <select id="teSubtask"></select>
+        </div>
+      </div>
+      <div class="form-row-3">
+        <div class="form-group">
+          <label>${isNeg ? 'Hours (Negative Adj)' : 'Hours'}</label>
+          <input type="number" id="teHours" min="0" value="${hrs}" />
+        </div>
+        <div class="form-group">
+          <label>${isNeg ? 'Minutes (Negative Adj)' : 'Minutes'}</label>
+          <input type="number" id="teMins" min="0" max="59" value="${mins}" />
         </div>
         <div class="form-group">
           <label>Billable?</label>
@@ -8835,20 +9412,10 @@ function openTimeEntryModal(entryId = null, defaultType = 'actual') {
           </select>
         </div>
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>${isNeg ? 'Hours (Negative Adjustment)' : 'Hours'}</label>
-          <input type="number" id="teHours" min="0" value="${hrs}" />
-        </div>
-        <div class="form-group">
-          <label>${isNeg ? 'Minutes (Negative Adjustment)' : 'Minutes'}</label>
-          <input type="number" id="teMins" min="0" max="59" value="${mins}" />
-        </div>
-      </div>
       <input type="hidden" id="teSign" value="${isNeg ? '-1' : '1'}" />
       <div class="form-group">
-        <label>Note / Planned Work Description</label>
-        <input type="text" id="teNote" value="${esc(e?.note || '')}" placeholder="What did you work on (or plan to work on for budgeted)?" />
+        <label>Note</label>
+        <input type="text" id="teNote" value="${esc(e?.note || '')}" placeholder="What did you work on?" />
       </div>
       <div class="modal-footer">
         <button type="button" class="btn" onclick="closeModal()">Cancel</button>
@@ -8857,11 +9424,6 @@ function openTimeEntryModal(entryId = null, defaultType = 'actual') {
     </form>
   `);
   onTimeTaskChange(defaultTaskId, e?.subtaskId || '', e ? e.billable : null);
-}
-
-function onTimeEntryTypeChange(val) {
-  const hint = document.getElementById('teBudgetHint');
-  if (hint) hint.style.display = val === 'budgeted' ? 'block' : 'none';
 }
 
 function onTimeProjectChange(projId) {
@@ -8954,402 +9516,6 @@ function deleteTimeEntry(id) {
   saveState();
   render();
   showToast('Time entry deleted');
-}
-
-// Month-End Budget Planner (Compact 1-Line Weekly Summary Matrix: Projects x Dates)
-let tempBudgetMatrix = {
-  dates: [], // ['2026-11-26', '2026-11-27', '2026-11-30']
-  rows: []   // [{ projectId, hoursByDate: { '2026-11-26': 3.5 } }]
-};
-
-function formatMatrixDateHeader(dateStr) {
-  const parts = String(dateStr || '').split('-').map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return { dayName: '', shortDate: dateStr };
-  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  return {
-    dayName: dayNames[dt.getDay()],
-    shortDate: `${String(parts[1]).padStart(2, '0')}-${String(parts[2]).padStart(2, '0')}`
-  };
-}
-
-function getExistingHoursMapForDates(dateList) {
-  const dateSet = new Set(dateList);
-  const actualByProjDate = {};
-  const existingBudByProjDate = {};
-  const actualDayTotals = {};
-  const existingBudDayTotals = {};
-  dateList.forEach(d => {
-    actualDayTotals[d] = 0;
-    existingBudDayTotals[d] = 0;
-  });
-
-  state.timeEntries.forEach(e => {
-    const effDate = getEffectiveTimeEntryDate(e.date);
-    if (!dateSet.has(effDate)) return;
-    const pId = e.projectId || '__unknown__';
-    const hrs = (e.durationSeconds || 0) / 3600;
-    const eType = getTimeEntryType(e);
-    if (eType === 'budgeted') {
-      if (!existingBudByProjDate[pId]) existingBudByProjDate[pId] = {};
-      existingBudByProjDate[pId][effDate] = (existingBudByProjDate[pId][effDate] || 0) + hrs;
-      existingBudDayTotals[effDate] = (existingBudDayTotals[effDate] || 0) + hrs;
-    } else {
-      if (!actualByProjDate[pId]) actualByProjDate[pId] = {};
-      actualByProjDate[pId][effDate] = (actualByProjDate[pId][effDate] || 0) + hrs;
-      actualDayTotals[effDate] = (actualDayTotals[effDate] || 0) + hrs;
-    }
-  });
-
-  return { actualByProjDate, existingBudByProjDate, actualDayTotals, existingBudDayTotals };
-}
-
-function openMonthEndBudgetModal() {
-  if (state.projects.length === 0) {
-    alert('Create a project first before planning budgeted time.');
-    return;
-  }
-  const today = todayStr();
-  const remWeekdays = getRemainingMonthWeekdays(today);
-  const seedDates = remWeekdays.length > 0 ? remWeekdays : [getEffectiveTimeEntryDate(today)];
-
-  const { actualByProjDate, existingBudByProjDate, actualDayTotals, existingBudDayTotals } = getExistingHoursMapForDates(seedDates);
-
-  const defProj = getDefaultProject();
-  const defProjId = defProj ? defProj.id : (state.projects.find(p => !p.archived)?.id || state.projects[0]?.id || '');
-
-  const projIdsSet = new Set();
-  Object.keys(actualByProjDate).forEach(pid => { if (pid !== '__unknown__' && getProject(pid)) projIdsSet.add(pid); });
-  Object.keys(existingBudByProjDate).forEach(pid => { if (pid !== '__unknown__' && getProject(pid)) projIdsSet.add(pid); });
-  if (defProjId) projIdsSet.add(defProjId);
-  if (projIdsSet.size === 0 && state.projects[0]) projIdsSet.add(state.projects[0].id);
-
-  const orderedProjIds = Array.from(projIdsSet).sort((a, b) => {
-    if (a === defProjId) return -1;
-    if (b === defProjId) return 1;
-    return (getProject(a)?.name || '').localeCompare(getProject(b)?.name || '');
-  });
-
-  const rows = orderedProjIds.map((pid, idx) => {
-    const hoursByDate = {};
-    seedDates.forEach(dStr => {
-      if (idx === 0) {
-        const alreadyCommitted = (actualDayTotals[dStr] || 0) + (existingBudDayTotals[dStr] || 0);
-        hoursByDate[dStr] = Math.max(0, Math.round((8 - alreadyCommitted) * 4) / 4);
-      } else {
-        hoursByDate[dStr] = 0;
-      }
-    });
-    return { projectId: pid, hoursByDate };
-  });
-
-  tempBudgetMatrix = { dates: seedDates, rows };
-
-  openModal(`
-    <div class="modal-header">
-      <h3>🔮 Plan Month-End Budget</h3>
-      <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
-    </div>
-    <form onsubmit="saveMonthEndBudgetForm(event)">
-      <div id="monthEndBudgetMatrixWrap"></div>
-      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs" onclick="autoFillBudgetRemainingTo8h()" title="Top up any day below 8.00h on the first project row">⚡ Top Up to 8.00h</button>
-          <button type="button" class="btn btn-xs btn-ghost" onclick="clearBudgetMatrixInputs()" title="Reset all budgeted inputs to 0">Clear</button>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">🔮 Save Budgeted</button>
-        </div>
-      </div>
-    </form>
-  `, { wideContent: true });
-
-  renderMonthEndBudgetMatrix();
-}
-
-function addProjectToBudgetMatrix(projectId = '') {
-  const sel = document.getElementById('budgetAddProjectSelect');
-  const chosenProjId = projectId || sel?.value || '';
-  if (!chosenProjId) return;
-  if (tempBudgetMatrix.rows.some(r => r.projectId === chosenProjId)) {
-    showToast('Project is already in the table');
-    return;
-  }
-  const hoursByDate = {};
-  tempBudgetMatrix.dates.forEach(d => { hoursByDate[d] = 0; });
-  tempBudgetMatrix.rows.push({ projectId: chosenProjId, hoursByDate });
-  renderMonthEndBudgetMatrix();
-}
-
-function removeBudgetMatrixRow(rowIdx) {
-  if (tempBudgetMatrix.rows.length <= 1) return;
-  tempBudgetMatrix.rows.splice(rowIdx, 1);
-  renderMonthEndBudgetMatrix();
-}
-
-function addDateToBudgetMatrix() {
-  const inp = document.getElementById('budgetAddDateInput');
-  const rawDate = inp?.value || '';
-  if (!rawDate) return;
-  const effDate = getEffectiveTimeEntryDate(rawDate);
-  if (tempBudgetMatrix.dates.includes(effDate)) {
-    showToast(`${effDate} is already in the table`);
-    return;
-  }
-  tempBudgetMatrix.dates.push(effDate);
-  tempBudgetMatrix.dates.sort();
-  tempBudgetMatrix.rows.forEach(r => {
-    if (r.hoursByDate[effDate] === undefined) r.hoursByDate[effDate] = 0;
-  });
-  renderMonthEndBudgetMatrix();
-}
-
-function removeDateFromBudgetMatrix(dateStr) {
-  if (tempBudgetMatrix.dates.length <= 1) return;
-  tempBudgetMatrix.dates = tempBudgetMatrix.dates.filter(d => d !== dateStr);
-  tempBudgetMatrix.rows.forEach(r => { delete r.hoursByDate[dateStr]; });
-  renderMonthEndBudgetMatrix();
-}
-
-function onBudgetMatrixRowProjectChange(rowIdx, newProjId) {
-  const row = tempBudgetMatrix.rows[rowIdx];
-  if (!row) return;
-  row.projectId = newProjId;
-  renderMonthEndBudgetMatrix();
-}
-
-function onBudgetMatrixCellInput(rowIdx, dateStr, val) {
-  const row = tempBudgetMatrix.rows[rowIdx];
-  if (!row) return;
-  row.hoursByDate[dateStr] = Math.max(0, Number(val || 0));
-  updateBudgetMatrixTotalsOnly();
-}
-
-function autoFillBudgetRemainingTo8h() {
-  if (tempBudgetMatrix.rows.length === 0) return;
-  const { actualDayTotals, existingBudDayTotals } = getExistingHoursMapForDates(tempBudgetMatrix.dates);
-  tempBudgetMatrix.dates.forEach(dStr => {
-    const otherRowsBud = tempBudgetMatrix.rows.slice(1).reduce((s, r) => s + Number(r.hoursByDate[dStr] || 0), 0);
-    const already = (actualDayTotals[dStr] || 0) + (existingBudDayTotals[dStr] || 0) + otherRowsBud;
-    tempBudgetMatrix.rows[0].hoursByDate[dStr] = Math.max(0, Math.round((8 - already) * 4) / 4);
-  });
-  renderMonthEndBudgetMatrix();
-}
-
-function clearBudgetMatrixInputs() {
-  tempBudgetMatrix.rows.forEach(r => {
-    tempBudgetMatrix.dates.forEach(d => { r.hoursByDate[d] = 0; });
-  });
-  renderMonthEndBudgetMatrix();
-}
-
-function updateBudgetMatrixTotalsOnly() {
-  const dates = tempBudgetMatrix.dates;
-  const rows = tempBudgetMatrix.rows;
-  const { actualByProjDate, existingBudByProjDate, actualDayTotals, existingBudDayTotals } = getExistingHoursMapForDates(dates);
-
-  const firstRowForProj = {};
-  rows.forEach((r, idx) => {
-    if (firstRowForProj[r.projectId] === undefined) firstRowForProj[r.projectId] = idx;
-  });
-
-  rows.forEach((r, idx) => {
-    const rowTotalEl = document.getElementById(`bmRowTotal_${idx}`);
-    if (!rowTotalEl) return;
-    let newBudSum = 0;
-    let actSum = 0;
-    let exBudSum = 0;
-    dates.forEach(d => {
-      newBudSum += Number(r.hoursByDate[d] || 0);
-      if (firstRowForProj[r.projectId] === idx) {
-        actSum += (actualByProjDate[r.projectId]?.[d] || 0);
-        exBudSum += (existingBudByProjDate[r.projectId]?.[d] || 0);
-      }
-    });
-    const combined = actSum + exBudSum + newBudSum;
-    rowTotalEl.textContent = `${combined.toFixed(2)}h`;
-    rowTotalEl.title = `Total: ${combined.toFixed(2)}h (${actSum.toFixed(2)}h actual + ${(exBudSum + newBudSum).toFixed(2)}h budgeted)`;
-  });
-
-  let grandCombined = 0;
-  let grandAct = 0;
-  let grandBud = 0;
-
-  dates.forEach(d => {
-    const actDay = actualDayTotals[d] || 0;
-    const exBudDay = existingBudDayTotals[d] || 0;
-    const newBudDay = rows.reduce((s, r) => s + Number(r.hoursByDate[d] || 0), 0);
-    const totalBudDay = exBudDay + newBudDay;
-    const combinedDay = actDay + totalBudDay;
-
-    grandAct += actDay;
-    grandBud += totalBudDay;
-    grandCombined += combinedDay;
-
-    const dayTotalEl = document.getElementById(`bmDayTotal_${d}`);
-    if (dayTotalEl) {
-      const color = Math.abs(combinedDay - 8) < 0.01
-        ? 'color:var(--success);'
-        : (combinedDay > 8 ? 'color:var(--warning);' : 'color:var(--text);');
-      dayTotalEl.innerHTML = `<span style="${color}">${combinedDay.toFixed(2)}h</span>`;
-      dayTotalEl.title = `${d}: ${combinedDay.toFixed(2)}h total (${actDay.toFixed(2)}h actual + ${totalBudDay.toFixed(2)}h budgeted)`;
-    }
-  });
-
-  const grandEl = document.getElementById('bmGrandTotal');
-  if (grandEl) {
-    grandEl.textContent = `${grandCombined.toFixed(2)}h`;
-    grandEl.title = `Grand Total: ${grandCombined.toFixed(2)}h (${grandAct.toFixed(2)}h actual + ${grandBud.toFixed(2)}h budgeted)`;
-  }
-}
-
-function renderMonthEndBudgetMatrix() {
-  const wrap = document.getElementById('monthEndBudgetMatrixWrap');
-  if (!wrap) return;
-
-  const today = todayStr();
-  const dates = tempBudgetMatrix.dates;
-  const rows = tempBudgetMatrix.rows;
-  const { actualByProjDate, existingBudByProjDate } = getExistingHoursMapForDates(dates);
-
-  const firstRowForProj = {};
-  rows.forEach((r, idx) => {
-    if (firstRowForProj[r.projectId] === undefined) firstRowForProj[r.projectId] = idx;
-  });
-
-  const activeProjects = state.projects.filter(p => !p.archived && !p.isCalendarProject);
-  const allSelectableProjects = activeProjects.length > 0 ? activeProjects : state.projects.filter(p => !p.archived);
-  const usedProjIds = new Set(rows.map(r => r.projectId));
-  const unusedProjects = allSelectableProjects.filter(p => !usedProjIds.has(p.id));
-  const nextSuggestedDate = (() => {
-    const last = dates[dates.length - 1] || today;
-    const [y, m, d] = last.split('-').map(Number);
-    const dt = new Date(y, m - 1, d + 1);
-    return getEffectiveTimeEntryDate(formatLocalDate(dt));
-  })();
-
-  wrap.innerHTML = `
-    <div class="table-wrap" style="margin-bottom:10px;border:1px solid var(--border);border-radius:10px;">
-      <table class="tt-summary-table budget-matrix-table">
-        <thead>
-          <tr>
-            <th>Project</th>
-            ${dates.map(d => {
-              const hdr = formatMatrixDateHeader(d);
-              const isTod = d === today;
-              return `
-                <th class="budget-matrix-cell ${isTod ? 'is-today-col' : ''}">
-                  <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
-                    <span>${esc(hdr.dayName)}</span>
-                    ${dates.length > 1 ? `<button type="button" class="btn btn-xs btn-ghost" style="padding:0 3px;font-size:0.65rem;color:var(--text-muted);" onclick="removeDateFromBudgetMatrix('${d}')" title="Remove ${d} column">✕</button>` : ''}
-                  </div>
-                  <div style="font-size:0.69rem;font-weight:500;opacity:0.85;">${esc(hdr.shortDate)}</div>
-                </th>
-              `;
-            }).join('')}
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((r, idx) => {
-            const showExistingForThisRow = firstRowForProj[r.projectId] === idx;
-            return `
-              <tr>
-                <td>
-                  <div style="display:flex;align-items:center;gap:5px;">
-                    <select style="padding:4px 7px;font-size:0.82rem;font-weight:700;" onchange="onBudgetMatrixRowProjectChange(${idx}, this.value)" title="Project">
-                      ${state.projects.filter(p => !p.archived || p.id === r.projectId).map(p => `<option value="${p.id}" ${p.id === r.projectId ? 'selected' : ''}>📁 ${esc(p.name)}</option>`).join('')}
-                    </select>
-                    <button type="button" class="btn btn-xs btn-ghost" style="color:var(--danger);flex-shrink:0;" onclick="removeBudgetMatrixRow(${idx})" ${rows.length <= 1 ? 'disabled' : ''} title="Remove project row">✕</button>
-                  </div>
-                </td>
-                ${dates.map(d => {
-                  const actHrs = showExistingForThisRow ? (actualByProjDate[r.projectId]?.[d] || 0) : 0;
-                  const exBudHrs = showExistingForThisRow ? (existingBudByProjDate[r.projectId]?.[d] || 0) : 0;
-                  const val = r.hoursByDate[d] !== undefined ? r.hoursByDate[d] : 0;
-                  const isTod = d === today;
-                  return `
-                    <td class="budget-matrix-cell ${isTod ? 'is-today-col' : ''}">
-                      <div class="budget-cell-inline">
-                        ${actHrs > 0 ? `<span class="budget-act-pill" title="${actHrs.toFixed(2)}h actual already logged on ${d}">${actHrs.toFixed(2)}+</span>` : ''}
-                        ${exBudHrs > 0 ? `<span class="budget-existing-pill" title="${exBudHrs.toFixed(2)}h budgeted already saved on ${d}">🔮${exBudHrs.toFixed(2)}+</span>` : ''}
-                        <input type="number" class="budget-hrs-input" min="0" max="24" step="0.25"
-                          value="${val}"
-                          oninput="onBudgetMatrixCellInput(${idx}, '${d}', this.value)"
-                          title="Budgeted hours for ${d}" />
-                      </div>
-                    </td>
-                  `;
-                }).join('')}
-                <td class="tt-row-total" id="bmRowTotal_${idx}"></td>
-              </tr>
-            `;
-          }).join('')}
-          <tr class="tt-total-row">
-            <td>Daily Total</td>
-            ${dates.map(d => `
-              <td class="budget-matrix-cell ${d === today ? 'is-today-col' : ''}" id="bmDayTotal_${d}"></td>
-            `).join('')}
-            <td class="tt-row-total" id="bmGrandTotal"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:7px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <select id="budgetAddProjectSelect" style="width:auto;min-width:185px;padding:4px 8px;font-size:0.8rem;" ${unusedProjects.length === 0 ? 'disabled' : ''}>
-          ${unusedProjects.length > 0
-            ? unusedProjects.map(p => `<option value="${p.id}">📁 ${esc(p.name)}</option>`).join('')
-            : `<option value="">All active projects added</option>`}
-        </select>
-        <button type="button" class="btn btn-xs btn-primary" onclick="addProjectToBudgetMatrix()" ${unusedProjects.length === 0 ? 'disabled' : ''}>+ Add Project</button>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <input type="date" id="budgetAddDateInput" value="${esc(nextSuggestedDate)}" style="width:auto;padding:4px 8px;font-size:0.8rem;" />
-        <button type="button" class="btn btn-xs" onclick="addDateToBudgetMatrix()">+ Add Date</button>
-      </div>
-    </div>
-  `;
-
-  updateBudgetMatrixTotalsOnly();
-}
-
-function saveMonthEndBudgetForm(e) {
-  e.preventDefault();
-  let createdCount = 0;
-  tempBudgetMatrix.rows.forEach(r => {
-    if (!r.projectId) return;
-    const proj = getProject(r.projectId);
-    const isBillable = Boolean(proj ? proj.billable : true);
-    tempBudgetMatrix.dates.forEach(dStr => {
-      const hrs = Number(r.hoursByDate[dStr] || 0);
-      const secs = Math.round(hrs * 3600);
-      if (secs <= 0) return;
-      state.timeEntries.unshift({
-        id: uid('time'),
-        projectId: r.projectId,
-        taskId: '',
-        subtaskId: null,
-        entryType: 'budgeted',
-        reconciled: false,
-        billable: isBillable,
-        date: getEffectiveTimeEntryDate(dStr),
-        durationSeconds: secs,
-        note: 'Month-end budgeted'
-      });
-      createdCount++;
-    });
-  });
-  if (createdCount === 0) {
-    alert('Please enter budgeted hours greater than 0 in at least one cell.');
-    return;
-  }
-  saveState();
-  closeModal();
-  render();
-  showToast(`🔮 Added ${createdCount} budgeted entr${createdCount === 1 ? 'y' : 'ies'}`);
 }
 
 // Reconcile Variance at Start of Next Month
@@ -12306,7 +12472,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.60';
+const CADENCE_VERSION = 'v1.62';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
@@ -12322,6 +12488,7 @@ function syncVersionLabels() {
 (async function initApp() {
   syncVersionLabels();
   initTheme();
+  getSavedTodoDetailWidth();
   await loadState();
   updateTodayBadge();
   updateTimerUI();
