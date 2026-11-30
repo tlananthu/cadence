@@ -2525,7 +2525,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.59</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.60</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2562,7 +2562,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.59 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.60 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -2662,7 +2662,8 @@ let state = {
   settings: {
     proxyUrl: '',
     calendarIcsUrl: '',
-    myTeam: ''
+    myTeam: '',
+    defaultTaskView: 'list' // list | todo | kanban
   },
   activeTimer: null, // { taskId, subtaskId, startedAt }
   ui: {
@@ -2741,6 +2742,13 @@ function addDaysStr(offset) {
   return `${y}-${m}-${day}`;
 }
 
+const VALID_TASK_VIEW_MODES = ['list', 'todo', 'kanban'];
+
+function getDefaultTaskViewMode() {
+  const mode = state.settings && state.settings.defaultTaskView;
+  return VALID_TASK_VIEW_MODES.includes(mode) ? mode : 'list';
+}
+
 async function loadState() {
   // 1. Try IndexedDB first (large capacity)
   try {
@@ -2753,7 +2761,8 @@ async function loadState() {
       state.calendarEvents = idbData.calendarEvents || [];
       state.assignees = idbData.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '' }, idbData.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
+      state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = idbData.savedTaskFilters || [];
       state.defaultTaskFilter = idbData.defaultTaskFilter || null;
       state.activeTimer = idbData.activeTimer || null;
@@ -2777,7 +2786,8 @@ async function loadState() {
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
       state.activeTimer = parsed.activeTimer || null;
@@ -3551,7 +3561,8 @@ function importBackup(event) {
       syncAssigneesFromTasks();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.ui.taskViewMode = getDefaultTaskViewMode();
       state.activeTimer = null;
       state.ui.taskFilters.defaultApplied = false;
       ensureAllProjectsHaveCalendarEventsTask();
@@ -12203,10 +12214,32 @@ function renderIntegrationActions(task, subtask = null, inline = false) {
 // Settings View
 function renderSettings(el) {
   const s = state.settings || {};
+  const defaultTaskView = getDefaultTaskViewMode();
   el.innerHTML = `
-    <p class="helper-banner">Configure your Google Apps Script Proxy URL and Google Calendar / Outlook public .ics URL. Values are stored only in this browser—never inside the HTML file.</p>
+    <p class="helper-banner">Configure your default Tasks view, Google Apps Script Proxy URL, and Google Calendar / Outlook public .ics URL. Values are stored only in this browser—never inside the HTML file.</p>
 
     <form onsubmit="saveSettingsForm(event)">
+      <div class="card" style="max-width:780px;margin-bottom:18px;">
+        <div class="card-header">
+          <div class="card-title">✅ Tasks Preferences</div>
+          <span class="badge b-cat">Default View</span>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="setDefaultTaskView">Default Tasks View</label>
+          <select id="setDefaultTaskView" style="max-width:300px;">
+            <option value="list" ${defaultTaskView === 'list' ? 'selected' : ''}>📋 List</option>
+            <option value="todo" ${defaultTaskView === 'todo' ? 'selected' : ''}>☑️ To-Do</option>
+            <option value="kanban" ${defaultTaskView === 'kanban' ? 'selected' : ''}>🗂️ Kanban</option>
+          </select>
+          <div class="field-hint">Choose which layout opens by default on the <strong>✅ Tasks</strong> page when Cadence loads. Saving also switches the active Tasks view right away.</div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+
       <div class="card" style="max-width:780px;margin-bottom:18px;border:2px solid var(--primary);">
         <div class="card-header">
           <div class="card-title">🌐 Google Apps Script Proxy & Google Calendar .ics URL</div>
@@ -12255,11 +12288,15 @@ function renderSettings(el) {
 
 function saveSettingsForm(e, silent = false) {
   if (e) e.preventDefault();
+  const chosenTaskView = document.getElementById('setDefaultTaskView')?.value || getDefaultTaskViewMode();
+  const safeTaskView = VALID_TASK_VIEW_MODES.includes(chosenTaskView) ? chosenTaskView : 'list';
   state.settings = {
     ...(state.settings || {}),
     proxyUrl: (document.getElementById('setProxyUrl')?.value || '').trim(),
-    calendarIcsUrl: (document.getElementById('setCalendarIcsUrl')?.value || '').trim()
+    calendarIcsUrl: (document.getElementById('setCalendarIcsUrl')?.value || '').trim(),
+    defaultTaskView: safeTaskView
   };
+  state.ui.taskViewMode = safeTaskView;
   saveState();
   if (!silent) {
     showToast('Settings saved');
@@ -12269,7 +12306,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.59';
+const CADENCE_VERSION = 'v1.60';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
