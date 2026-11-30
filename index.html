@@ -1357,6 +1357,133 @@
 
   
   /* Calendar Styles */
+  .cal-hours-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cal-hours-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1 1 320px;
+  }
+  .cal-hours-total-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(79, 70, 229, 0.3);
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: all 0.14s ease;
+  }
+  .cal-hours-total-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .cal-hours-total-btn.is-target {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: rgba(16, 185, 129, 0.38);
+  }
+  .cal-hours-total-btn.is-target:hover {
+    background: var(--success);
+    color: #fff;
+  }
+  .cal-hours-total-btn.is-over {
+    background: var(--warning-soft);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.42);
+  }
+  .cal-hours-total-btn.is-over:hover {
+    background: var(--warning);
+    color: #fff;
+  }
+  .cal-hours-proj-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cal-hours-proj-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+  }
+  .cal-hours-proj-chip:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .cal-hours-proj-chip strong {
+    font-weight: 800;
+  }
+  .cal-day-worked-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 0.66rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.14s, color 0.14s;
+  }
+  .cal-day-worked-chip:hover {
+    background: var(--success);
+    color: #fff;
+  }
+  .cal-day-worked-chip.is-over {
+    background: var(--warning-soft);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+  .cal-day-worked-chip.is-over:hover {
+    background: var(--warning);
+    color: #fff;
+  }
+  .cal-hours-proj-row-active {
+    background: var(--primary-soft) !important;
+  }
+
   .cal-layout {
     display: grid;
     grid-template-columns: 250px 1fr;
@@ -2668,7 +2795,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.68</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.69</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2705,7 +2832,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.68 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.69 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -9522,7 +9649,7 @@ function renderTimeTracker(el) {
   `;
 }
 
-function openTimeEntryModal(entryId = null) {
+function openTimeEntryModal(entryId = null, presetDate = '') {
   if (state.projects.length === 0) {
     alert('Create a project first before logging time.');
     return;
@@ -9561,7 +9688,7 @@ function openTimeEntryModal(entryId = null) {
         </div>
         <div class="form-group">
           <label>Date *</label>
-          <input type="date" id="teDate" required value="${esc(e?.date || todayStr())}" />
+          <input type="date" id="teDate" required value="${esc(e?.date || presetDate || todayStr())}" />
         </div>
       </div>
       <div class="form-row">
@@ -10333,6 +10460,327 @@ function collectCalendarItemsForDate(dateStr) {
   return items;
 }
 
+function getCalendarWorkedHoursSummary(startDate, endDate) {
+  const entries = state.timeEntries
+    .filter(e => getTimeEntryType(e) !== 'budgeted')
+    .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
+    .filter(e => e.effectiveDate >= startDate && e.effectiveDate <= endDate)
+    .sort((a, b) => (b.effectiveDate || '').localeCompare(a.effectiveDate || '') || (b.durationSeconds || 0) - (a.durationSeconds || 0));
+
+  let totalSec = 0;
+  let billSec = 0;
+  const projMap = new Map();
+
+  entries.forEach(e => {
+    const dur = Number(e.durationSeconds || 0);
+    totalSec += dur;
+    if (e.billable) billSec += dur;
+
+    const pKey = e.projectId || '__unknown__';
+    if (!projMap.has(pKey)) {
+      const p = pKey !== '__unknown__' ? getProject(pKey) : null;
+      projMap.set(pKey, {
+        projectId: pKey,
+        name: p ? p.name : 'Unknown Project',
+        totalSec: 0,
+        billSec: 0,
+        entryCount: 0
+      });
+    }
+    const row = projMap.get(pKey);
+    row.totalSec += dur;
+    if (e.billable) row.billSec += dur;
+    row.entryCount += 1;
+  });
+
+  const projects = Array.from(projMap.values())
+    .sort((a, b) => b.totalSec - a.totalSec || a.name.localeCompare(b.name));
+
+  let liveSec = 0;
+  const today = todayStr();
+  if (state.activeTimer && today >= startDate && today <= endDate) {
+    liveSec = Math.max(0, Math.floor((Date.now() - state.activeTimer.startedAt) / 1000));
+  }
+
+  return {
+    startDate,
+    endDate,
+    totalSec,
+    billSec,
+    nonBillSec: totalSec - billSec,
+    liveSec,
+    entries,
+    projects
+  };
+}
+
+function buildCalendarDateWorkedIndex(startDate, endDate) {
+  const map = new Map();
+  state.timeEntries.forEach(e => {
+    if (getTimeEntryType(e) === 'budgeted') return;
+    const dStr = getEffectiveTimeEntryDate(e.date);
+    if (dStr < startDate || dStr > endDate) return;
+    if (!map.has(dStr)) {
+      map.set(dStr, { totalSec: 0, projTotals: new Map() });
+    }
+    const bucket = map.get(dStr);
+    const dur = Number(e.durationSeconds || 0);
+    bucket.totalSec += dur;
+    const pKey = e.projectId || '__unknown__';
+    bucket.projTotals.set(pKey, (bucket.projTotals.get(pKey) || 0) + dur);
+  });
+  return map;
+}
+
+function formatCompactHoursBadge(sec) {
+  const hrs = sec / 3600;
+  return `${Number(hrs.toFixed(2))}h`;
+}
+
+function buildCalendarDayWorkedChipHtml(dStr, dayBucket, dateLabel) {
+  if (!dayBucket || dayBucket.totalSec <= 0) return '';
+  const hrs = dayBucket.totalSec / 3600;
+  const isOver = hrs > 8.01;
+  const projLines = Array.from(dayBucket.projTotals.entries())
+    .map(([pid, sec]) => {
+      const p = pid !== '__unknown__' ? getProject(pid) : null;
+      return { name: p ? p.name : 'Unknown Project', sec };
+    })
+    .sort((a, b) => b.sec - a.sec || a.name.localeCompare(b.name))
+    .map(p => `• ${p.name}: ${(p.sec / 3600).toFixed(2)}h`)
+    .join('\n');
+  const tip = `${dateLabel} — Worked: ${(hrs).toFixed(2)}h (${formatDuration(dayBucket.totalSec)})\n${projLines}\nClick for full breakdown`;
+  const safeLbl = esc(dateLabel).replace(/'/g, "\\'");
+  return `<button type="button" class="cal-day-worked-chip ${isOver ? 'is-over' : ''}" onclick="event.stopPropagation();openCalendarHoursModal('${dStr}','${dStr}','${safeLbl}')" title="${esc(tip)}">⏱ ${formatCompactHoursBadge(dayBucket.totalSec)}</button>`;
+}
+
+function renderCalendarHoursBar(cur, mode) {
+  let startDate = '';
+  let endDate = '';
+  let scopeLabel = '';
+  let shortScope = '';
+
+  if (mode === 'day') {
+    startDate = formatLocalDate(cur);
+    endDate = startDate;
+    scopeLabel = formatDateWithWeekday(startDate);
+    shortScope = cur.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  } else if (mode === 'week') {
+    const day = cur.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    const mon = new Date(cur); mon.setDate(cur.getDate() + diff);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    startDate = formatLocalDate(mon);
+    endDate = formatLocalDate(sun);
+    shortScope = `Week ${mon.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}–${sun.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    scopeLabel = `${shortScope}, ${sun.getFullYear()}`;
+  } else {
+    const first = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    const last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
+    startDate = formatLocalDate(first);
+    endDate = formatLocalDate(last);
+    shortScope = cur.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    scopeLabel = cur.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  }
+
+  const summary = getCalendarWorkedHoursSummary(startDate, endDate);
+  const totalHrs = summary.totalSec / 3600;
+  let totalToneClass = '';
+  if (mode === 'day' && summary.totalSec > 0) {
+    if (Math.abs(totalHrs - 8) < 0.01) totalToneClass = 'is-target';
+    else if (totalHrs > 8) totalToneClass = 'is-over';
+  }
+  const safeScopeLbl = esc(scopeLabel).replace(/'/g, "\\'");
+  const logDateTarget = mode === 'day' ? startDate : todayStr();
+
+  const projChipsHtml = summary.projects.length > 0
+    ? summary.projects.map(p => `
+        <button type="button" class="cal-hours-proj-chip"
+          onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}','${esc(p.projectId)}')"
+          title="${esc(p.name)}: ${(p.totalSec / 3600).toFixed(2)}h (${formatDuration(p.totalSec)}) across ${p.entryCount} entr${p.entryCount === 1 ? 'y' : 'ies'} — Click to view entries">
+          <span>📁 ${esc(p.name)}</span>
+          <strong>${(p.totalSec / 3600).toFixed(2)}h</strong>
+        </button>
+      `).join('')
+    : `<span style="font-size:0.78rem;color:var(--text-muted);">No hours logged for ${esc(shortScope)}</span>`;
+
+  return `
+    <div class="cal-hours-bar" id="calHoursBar">
+      <div class="cal-hours-left">
+        <button type="button" class="cal-hours-total-btn ${totalToneClass}"
+          onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}')"
+          title="Click to inspect full worked hours & project totals breakdown for ${esc(scopeLabel)}">
+          <span>⏱️ ${esc(shortScope)}:</span>
+          <strong>${totalHrs.toFixed(2)}h</strong>
+          ${summary.totalSec > 0 ? `<span style="opacity:0.82;font-weight:600;">(${formatDuration(summary.totalSec)})</span>` : ''}
+        </button>
+        ${summary.liveSec > 0 ? `<span class="badge b-high" title="A live timer is currently running today">● +${formatDuration(summary.liveSec)} live</span>` : ''}
+        <div class="cal-hours-proj-chips">
+          ${projChipsHtml}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+        <button type="button" class="btn btn-xs" onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}')" title="Open detailed worked hours & project totals popup">📊 Totals</button>
+        <button type="button" class="btn btn-xs" onclick="openTimeEntryModal(null, '${logDateTarget}')" title="Add a manual time entry for ${logDateTarget}">+ Log Time</button>
+      </div>
+    </div>
+  `;
+}
+
+function jumpToTimeTrackerForDates(startDate, endDate) {
+  const today = todayStr();
+  if (startDate === today && endDate === today) {
+    state.ui.timeRange = 'today';
+    state.ui.timeOffset = 0;
+  } else {
+    state.ui.timeRange = 'custom';
+    state.ui.timeStart = startDate;
+    state.ui.timeEnd = endDate;
+    state.ui.timeOffset = 0;
+  }
+  closeModal();
+  switchView('time');
+}
+
+function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId = '') {
+  const summary = getCalendarWorkedHoursSummary(startDate, endDate);
+  const isSingleDay = startDate === endDate;
+  const headingLabel = label || (isSingleDay ? formatDateWithWeekday(startDate) : `${startDate} to ${endDate}`);
+  const safeHeading = esc(headingLabel).replace(/'/g, "\\'");
+  const filteredEntries = filterProjectId
+    ? summary.entries.filter(e => (e.projectId || '__unknown__') === filterProjectId)
+    : summary.entries;
+  const activeProjRow = filterProjectId ? summary.projects.find(p => p.projectId === filterProjectId) : null;
+  const showGoToDayBtn = isSingleDay && (state.ui.calendarMode !== 'day' || state.ui.calendarDate !== startDate);
+
+  openModal(`
+    <div class="modal-header">
+      <div>
+        <h3>⏱️ Worked Hours & Project Totals</h3>
+        <div class="field-hint" style="margin-top:2px;">${esc(headingLabel)}</div>
+      </div>
+      <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div class="kpi-card" style="padding:12px;">
+        <div class="kpi-label">Total Worked</div>
+        <div class="kpi-value" style="font-size:1.35rem;color:var(--primary);">${(summary.totalSec / 3600).toFixed(2)}h</div>
+        <div class="kpi-sub">${summary.totalSec > 0 ? formatDuration(summary.totalSec) : '0m'}${summary.liveSec > 0 ? ` • +${formatDuration(summary.liveSec)} live` : ''}</div>
+      </div>
+      <div class="kpi-card" style="padding:12px;">
+        <div class="kpi-label">Billable / Non-billable</div>
+        <div class="kpi-value" style="font-size:1.35rem;color:var(--success);">${(summary.billSec / 3600).toFixed(2)}h</div>
+        <div class="kpi-sub">${(summary.nonBillSec / 3600).toFixed(2)}h non-billable</div>
+      </div>
+      <div class="kpi-card" style="padding:12px;">
+        <div class="kpi-label">Projects Worked</div>
+        <div class="kpi-value" style="font-size:1.35rem;">${summary.projects.length}</div>
+        <div class="kpi-sub">${summary.entries.length} time entr${summary.entries.length === 1 ? 'y' : 'ies'}</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <strong style="font-size:0.88rem;">📁 Project Totals</strong>
+        ${filterProjectId ? `<button type="button" class="btn btn-xs btn-ghost" onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeHeading}','')">Show all projects</button>` : `<span class="field-hint" style="margin:0;">Click a project to filter entries below</span>`}
+      </div>
+      ${summary.projects.length === 0 ? `<div class="empty-state" style="padding:18px 12px;">No hours logged for this ${isSingleDay ? 'date' : 'period'} yet.</div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th style="text-align:right;">Entries</th>
+                <th style="text-align:right;">Billable</th>
+                <th style="text-align:right;">Total Hours</th>
+                <th style="width:110px;">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${summary.projects.map(p => {
+                const pct = summary.totalSec > 0 ? Math.round((p.totalSec / summary.totalSec) * 100) : 0;
+                const isSelected = filterProjectId === p.projectId;
+                const nextFilter = isSelected ? '' : p.projectId;
+                return `
+                  <tr class="${isSelected ? 'cal-hours-proj-row-active' : ''}" style="cursor:pointer;"
+                    onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeHeading}','${esc(nextFilter)}')"
+                    title="${isSelected ? 'Click to show all projects' : 'Click to filter entries for ' + esc(p.name)}">
+                    <td><strong>📁 ${esc(p.name)}</strong></td>
+                    <td style="text-align:right;">${p.entryCount}</td>
+                    <td style="text-align:right;">${(p.billSec / 3600).toFixed(2)}h</td>
+                    <td style="text-align:right;"><strong>${(p.totalSec / 3600).toFixed(2)}h</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${formatDuration(p.totalSec)})</span></td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <div class="bar-track" style="flex:1;height:7px;"><div class="bar-fill" style="width:${pct}%"></div></div>
+                        <span style="font-size:0.72rem;color:var(--text-muted);min-width:28px;text-align:right;">${pct}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+
+    ${filteredEntries.length > 0 ? `
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:0.88rem;">📝 Logged Entries (${filteredEntries.length})${activeProjRow ? ` — ${esc(activeProjRow.name)}` : ''}</strong>
+        </div>
+        <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                ${!isSingleDay ? '<th>Date</th>' : ''}
+                <th>Project / Task</th>
+                <th style="text-align:right;">Duration</th>
+                <th>Note</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredEntries.map(entry => {
+                const p = getProject(entry.projectId);
+                const t = entry.taskId ? getTask(entry.taskId) : null;
+                const sub = (t && entry.subtaskId) ? (t.subtasks || []).find(s => s.id === entry.subtaskId) : null;
+                return `
+                  <tr>
+                    ${!isSingleDay ? `<td style="white-space:nowrap;">${esc(entry.effectiveDate)}</td>` : ''}
+                    <td>
+                      ${t
+                        ? `<strong>${esc(t.title)}</strong>${sub ? ` › ${esc(sub.title)}` : ''}<div style="font-size:0.74rem;color:var(--text-muted);">${esc(p ? p.name : 'Unknown Project')}</div>`
+                        : `<strong>📁 ${esc(p ? p.name : 'Unknown Project')}</strong>`}
+                    </td>
+                    <td style="text-align:right;white-space:nowrap;"><strong>${(entry.durationSeconds / 3600).toFixed(2)}h</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${formatDuration(entry.durationSeconds)})</span></td>
+                    <td style="font-size:0.8rem;color:var(--text-muted);">${esc(entry.note || '')}</td>
+                    <td style="white-space:nowrap;text-align:right;">
+                      <button type="button" class="btn btn-xs" onclick="openTimeEntryModal('${entry.id}')">Edit</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${showGoToDayBtn ? `<button type="button" class="btn btn-sm" onclick="state.ui.calendarDate='${startDate}';state.ui.calendarMode='day';closeModal();render()">📅 Open Day View</button>` : ''}
+        <button type="button" class="btn btn-sm" onclick="jumpToTimeTrackerForDates('${startDate}','${endDate}')">⏱️ Open in Time Tracker</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm btn-primary" onclick="openTimeEntryModal(null, '${startDate}')">+ Log Time</button>
+        <button type="button" class="btn btn-sm" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  `);
+}
+
 function renderCalendar(el) {
   const prevTimeline = document.getElementById('calDayTimeline');
   const prevScrollTop = prevTimeline ? prevTimeline.scrollTop : null;
@@ -10390,6 +10838,8 @@ function renderCalendar(el) {
       <span><span class="cal-pill pill-time" style="pointer-events:none">⏱ Time Entry</span></span>
       <span><span class="cal-pill pill-ics" style="pointer-events:none">📆 Imported (.ics)</span></span>
     </div>
+
+    ${renderCalendarHoursBar(cur, mode)}
 
     <div class="cal-layout">
       <div class="cal-tray">
@@ -10472,6 +10922,9 @@ function renderCalendarMonth(cur) {
   const firstDay = new Date(year, month, 1);
   const startOffset = (firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1); // Mon=0
   const gridStart = new Date(year, month, 1 - startOffset);
+  const gridEnd = new Date(gridStart);
+  gridEnd.setDate(gridStart.getDate() + 41);
+  const workedByDate = buildCalendarDateWorkedIndex(formatLocalDate(gridStart), formatLocalDate(gridEnd));
   const today = todayStr();
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -10483,14 +10936,15 @@ function renderCalendarMonth(cur) {
     const isOther = d.getMonth() !== month;
     const isToday = dStr === today;
     const items = collectCalendarItemsForDate(dStr);
+    const workedChip = buildCalendarDayWorkedChipHtml(dStr, workedByDate.get(dStr), formatDateWithWeekday(dStr));
     cellsHtml += `
       <div class="cal-cell ${isOther ? 'other-month' : ''} ${isToday ? 'is-today' : ''}"
         ondragover="event.preventDefault();this.classList.add('drag-over')"
         ondragleave="this.classList.remove('drag-over')"
         ondrop="calHandleDrop(event, '${dStr}', '', this)">
         <div class="cal-date-num">
-          <span>${d.getDate()}</span>
-          ${isToday ? '<span style="font-size:0.65rem;font-weight:800;">TODAY</span>' : ''}
+          <span>${d.getDate()}${isToday ? ' <span style="font-size:0.62rem;font-weight:800;">TODAY</span>' : ''}</span>
+          ${workedChip}
         </div>
         ${items.map(renderCalPill).join('')}
       </div>
@@ -10519,12 +10973,14 @@ function renderCalendarWeek(cur) {
   const hours = [];
   for (let h = 0; h <= 23; h++) hours.push(h);
 
+  const weekWorkedByDate = buildCalendarDateWorkedIndex(weekDates[0].str, weekDates[6].str);
   let html = `<div class="cal-time-grid-wrap"><div class="cal-time-grid week-cols">`;
   // Header row
   html += `<div class="cal-day-header">Time</div>`;
   weekDates.forEach(wd => {
     const lbl = wd.obj.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-    html += `<div class="cal-day-header" style="${wd.str === today ? 'color:var(--primary);background:var(--primary-soft);' : ''}">${lbl}</div>`;
+    const workedChip = buildCalendarDayWorkedChipHtml(wd.str, weekWorkedByDate.get(wd.str), formatDateWithWeekday(wd.str));
+    html += `<div class="cal-day-header" style="${wd.str === today ? 'color:var(--primary);background:var(--primary-soft);' : ''}"><div>${lbl}</div>${workedChip ? `<div style="margin-top:3px;">${workedChip}</div>` : ''}</div>`;
   });
 
   // All-day / Due / Untimed row
@@ -12849,7 +13305,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.68';
+const CADENCE_VERSION = 'v1.69';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
