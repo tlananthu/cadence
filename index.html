@@ -31,6 +31,12 @@
     --search-hl-border: rgba(202, 138, 4, 0.35);
     --budgeted: #8b5cf6;
     --budgeted-soft: rgba(139, 92, 246, 0.14);
+    --hl-yellow-bg: #fef08a; --hl-yellow-text: #422006; --hl-yellow-card: #fefce8; --hl-yellow-border: #eab308;
+    --hl-green-bg: #bbf7d0;  --hl-green-text: #052e16;  --hl-green-card: #f0fdf4;  --hl-green-border: #22c55e;
+    --hl-blue-bg: #bae6fd;   --hl-blue-text: #082f49;   --hl-blue-card: #f0f9ff;   --hl-blue-border: #0ea5e9;
+    --hl-pink-bg: #fbcfe8;   --hl-pink-text: #500724;   --hl-pink-card: #fdf2f8;   --hl-pink-border: #ec4899;
+    --hl-orange-bg: #fed7aa; --hl-orange-text: #431407; --hl-orange-card: #fff7ed; --hl-orange-border: #f97316;
+    --hl-purple-bg: #e9d5ff; --hl-purple-text: #3b0764; --hl-purple-card: #faf5ff; --hl-purple-border: #a855f7;
     --radius: 10px;
     --sidebar-w: 250px;
   }
@@ -60,6 +66,12 @@
     --search-hl-border: rgba(250, 204, 21, 0.45);
     --budgeted: #a78bfa;
     --budgeted-soft: rgba(167, 139, 250, 0.18);
+    --hl-yellow-bg: rgba(250, 204, 21, 0.30); --hl-yellow-text: #fef08a; --hl-yellow-card: rgba(250, 204, 21, 0.10); --hl-yellow-border: #facc15;
+    --hl-green-bg: rgba(34, 197, 94, 0.28);   --hl-green-text: #bbf7d0;  --hl-green-card: rgba(34, 197, 94, 0.10);   --hl-green-border: #4ade80;
+    --hl-blue-bg: rgba(14, 165, 233, 0.30);   --hl-blue-text: #bae6fd;   --hl-blue-card: rgba(14, 165, 233, 0.11);   --hl-blue-border: #38bdf8;
+    --hl-pink-bg: rgba(236, 72, 153, 0.30);   --hl-pink-text: #fbcfe8;   --hl-pink-card: rgba(236, 72, 153, 0.11);   --hl-pink-border: #f472b6;
+    --hl-orange-bg: rgba(249, 115, 22, 0.30); --hl-orange-text: #fed7aa; --hl-orange-card: rgba(249, 115, 22, 0.11); --hl-orange-border: #fb923c;
+    --hl-purple-bg: rgba(168, 85, 247, 0.30); --hl-purple-text: #e9d5ff; --hl-purple-card: rgba(168, 85, 247, 0.11); --hl-purple-border: #c084fc;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -2837,6 +2849,97 @@
     }
   }
 
+  /* User Rich-Text Colour Highlights (Notes, Tasks, Subtasks) */
+  mark[data-hl] {
+    border-radius: 3px;
+    padding: 0 3px;
+    color: inherit;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  mark[data-hl="yellow"] { background: var(--hl-yellow-bg); color: var(--hl-yellow-text); }
+  mark[data-hl="green"]  { background: var(--hl-green-bg);  color: var(--hl-green-text); }
+  mark[data-hl="blue"]   { background: var(--hl-blue-bg);   color: var(--hl-blue-text); }
+  mark[data-hl="pink"]   { background: var(--hl-pink-bg);   color: var(--hl-pink-text); }
+  mark[data-hl="orange"] { background: var(--hl-orange-bg); color: var(--hl-orange-text); }
+  mark[data-hl="purple"] { background: var(--hl-purple-bg); color: var(--hl-purple-text); }
+
+  /* Card Colour Highlighting for Notes & Tasks */
+  .keep-note-card[data-hl-card="yellow"], .task-item[data-hl-card="yellow"], .ms-todo-row[data-hl-card="yellow"], .kanban-card[data-hl-card="yellow"] { background: var(--hl-yellow-card); border-left: 4px solid var(--hl-yellow-border); }
+  .keep-note-card[data-hl-card="green"],  .task-item[data-hl-card="green"],  .ms-todo-row[data-hl-card="green"],  .kanban-card[data-hl-card="green"]  { background: var(--hl-green-card);  border-left: 4px solid var(--hl-green-border); }
+  .keep-note-card[data-hl-card="blue"],   .task-item[data-hl-card="blue"],   .ms-todo-row[data-hl-card="blue"],   .kanban-card[data-hl-card="blue"]   { background: var(--hl-blue-card);   border-left: 4px solid var(--hl-blue-border); }
+  .keep-note-card[data-hl-card="pink"],   .task-item[data-hl-card="pink"],   .ms-todo-row[data-hl-card="pink"],   .kanban-card[data-hl-card="pink"]   { background: var(--hl-pink-card);   border-left: 4px solid var(--hl-pink-border); }
+  .keep-note-card[data-hl-card="orange"], .task-item[data-hl-card="orange"], .ms-todo-row[data-hl-card="orange"], .kanban-card[data-hl-card="orange"] { background: var(--hl-orange-card); border-left: 4px solid var(--hl-orange-border); }
+  .keep-note-card[data-hl-card="purple"], .task-item[data-hl-card="purple"], .ms-todo-row[data-hl-card="purple"], .kanban-card[data-hl-card="purple"] { background: var(--hl-purple-card); border-left: 4px solid var(--hl-purple-border); }
+  .ms-todo-detail-pane[data-hl-card="yellow"] { border-top: 4px solid var(--hl-yellow-border); }
+  .ms-todo-detail-pane[data-hl-card="green"]  { border-top: 4px solid var(--hl-green-border); }
+  .ms-todo-detail-pane[data-hl-card="blue"]   { border-top: 4px solid var(--hl-blue-border); }
+  .ms-todo-detail-pane[data-hl-card="pink"]   { border-top: 4px solid var(--hl-pink-border); }
+  .ms-todo-detail-pane[data-hl-card="orange"] { border-top: 4px solid var(--hl-orange-border); }
+  .ms-todo-detail-pane[data-hl-card="purple"] { border-top: 4px solid var(--hl-purple-border); }
+  .ms-todo-row.selected[data-hl-card] { box-shadow: inset 0 0 0 1px var(--primary), var(--shadow); }
+
+  /* RTE Highlight Swatch Strip & Card Color Picker */
+  .rte-hl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 4px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .rte-hl-swatch, .card-hl-dot {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(15, 23, 42, 0.22);
+    cursor: pointer;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    font-size: 0.65rem;
+    font-weight: 800;
+    line-height: 1;
+    transition: transform 0.12s, box-shadow 0.12s;
+    flex-shrink: 0;
+  }
+  .rte-hl-swatch:hover, .card-hl-dot:hover {
+    transform: scale(1.14);
+  }
+  .rte-hl-swatch.sw-yellow, .card-hl-dot.sw-yellow { background: #fde047; border-color: #ca8a04; color: #422006; }
+  .rte-hl-swatch.sw-green,  .card-hl-dot.sw-green  { background: #86efac; border-color: #16a34a; color: #052e16; }
+  .rte-hl-swatch.sw-blue,   .card-hl-dot.sw-blue   { background: #7dd3fc; border-color: #0284c7; color: #082f49; }
+  .rte-hl-swatch.sw-pink,   .card-hl-dot.sw-pink   { background: #f9a8d4; border-color: #db2777; color: #500724; }
+  .rte-hl-swatch.sw-orange, .card-hl-dot.sw-orange { background: #fdba74; border-color: #ea580c; color: #431407; }
+  .rte-hl-swatch.sw-purple, .card-hl-dot.sw-purple { background: #d8b4fe; border-color: #9333ea; color: #3b0764; }
+  .rte-hl-swatch.sw-clear,  .card-hl-dot.sw-none   { background: var(--surface-2); border-color: var(--border); color: var(--text-muted); }
+  .card-hl-dot {
+    width: 22px;
+    height: 22px;
+    font-size: 0.72rem;
+  }
+  .card-hl-dot.active {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+    transform: scale(1.06);
+  }
+  .card-hl-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .color-filter-pill-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
   /* Theme-aware search keyword highlight */
   mark.search-hl {
     background: var(--search-hl-bg);
@@ -2866,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.72</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.73</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2903,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.72 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.73 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3152,6 +3255,51 @@ async function idbSetNotesSearchSnapshot(snapshotObj) {
 }
 const STATUSES = ['To do', 'In progress', 'Blocked', 'Done'];
 const PRIORITIES = ['Low', 'Medium', 'High'];
+const HL_COLORS = [
+  { id: 'yellow', label: 'Yellow' },
+  { id: 'green',  label: 'Green' },
+  { id: 'blue',   label: 'Blue' },
+  { id: 'pink',   label: 'Pink' },
+  { id: 'orange', label: 'Orange' },
+  { id: 'purple', label: 'Purple' }
+];
+const HL_COLOR_SET = new Set(HL_COLORS.map(c => c.id));
+
+function normalizeHighlightColor(val) {
+  const clean = String(val || '').trim().toLowerCase();
+  return HL_COLOR_SET.has(clean) ? clean : '';
+}
+
+function renderCardColorPicker(inputId, currentColor = '') {
+  const active = normalizeHighlightColor(currentColor);
+  return `
+    <input type="hidden" id="${inputId}" value="${esc(active)}" />
+    <div class="card-hl-picker" data-picker-for="${inputId}">
+      <button type="button" class="card-hl-dot sw-none ${!active ? 'active' : ''}"
+        onclick="selectCardColorSwatch('${inputId}', '')"
+        title="No card highlight color">${!active ? '✓' : '∅'}</button>
+      ${HL_COLORS.map(c => `
+        <button type="button" class="card-hl-dot sw-${c.id} ${active === c.id ? 'active' : ''}"
+          onclick="selectCardColorSwatch('${inputId}', '${c.id}')"
+          title="Highlight card: ${c.label}">${active === c.id ? '✓' : ''}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function selectCardColorSwatch(inputId, color) {
+  const clean = normalizeHighlightColor(color);
+  const inp = document.getElementById(inputId);
+  if (inp) inp.value = clean;
+  const picker = document.querySelector(`.card-hl-picker[data-picker-for="${CSS.escape(inputId)}"]`);
+  if (!picker) return;
+  picker.querySelectorAll('.card-hl-dot').forEach(btn => {
+    const isNone = btn.classList.contains('sw-none');
+    const match = isNone ? !clean : btn.classList.contains(`sw-${clean}`);
+    btn.classList.toggle('active', match);
+    btn.textContent = match ? '✓' : (isNone ? '∅' : '');
+  });
+}
 
 let state = {
   projects: [],
@@ -3181,9 +3329,10 @@ let state = {
     selectedTodoTaskId: '',
     todoDetailWidth: TODO_DETAIL_DEFAULT_WIDTH,
     showArchivedProjects: false,
-    taskFilters: { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', defaultApplied: false },
+    taskFilters: { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', color: '', defaultApplied: false },
     noteSearch: '',
     noteHashtag: '',
+    noteColor: '',
     notesVisibleCount: 36,
     reportRange: 'week', // today | week | month | custom | all
     reportOffset: 0,
@@ -3526,14 +3675,17 @@ function highlightSearchTerms(containerEl, termsInput) {
   if (sortedTerms.length === 0) return 0;
 
   const re = new RegExp(sortedTerms.map(escapeRegExp).join('|'), 'gi');
-  const skipTags = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'BUTTON', 'MARK']);
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'BUTTON']);
 
   const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
       let p = node.parentNode;
       while (p && p !== containerEl) {
-        if (p.nodeType === 1 && skipTags.has(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if (p.nodeType === 1) {
+          if (skipTags.has(p.tagName)) return NodeFilter.FILTER_REJECT;
+          if (p.tagName === 'MARK' && p.classList && p.classList.contains('search-hl')) return NodeFilter.FILTER_REJECT;
+        }
         p = p.parentNode;
       }
       return NodeFilter.FILTER_ACCEPT;
@@ -3582,7 +3734,7 @@ function sanitizeNoteHtml(html) {
   div.innerHTML = html || '';
   stripSearchHighlightsFromElement(div);
   const allowed = new Set([
-    'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'H3', 'H2', 'UL', 'OL', 'LI', 'P', 'BR', 'DIV', 'SPAN', 'BLOCKQUOTE',
+    'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'MARK', 'H3', 'H2', 'UL', 'OL', 'LI', 'P', 'BR', 'DIV', 'SPAN', 'BLOCKQUOTE',
     'PRE', 'CODE',
     'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD'
   ]);
@@ -3600,10 +3752,18 @@ function sanitizeNoteHtml(html) {
           const keepColspan = (child.tagName === 'TD' || child.tagName === 'TH') ? parseInt(child.getAttribute('colspan'), 10) : NaN;
           const keepRowspan = (child.tagName === 'TD' || child.tagName === 'TH') ? parseInt(child.getAttribute('rowspan'), 10) : NaN;
           const keepLang = child.tagName === 'PRE' ? String(child.getAttribute('data-lang') || '').trim().replace(/[^a-zA-Z0-9+#._-]/g, '').slice(0, 20) : '';
+          const keepHl = child.tagName === 'MARK' ? normalizeHighlightColor(child.getAttribute('data-hl')) : '';
+          if (child.tagName === 'MARK' && !keepHl) {
+            walk(child);
+            while (child.firstChild) node.insertBefore(child.firstChild, child);
+            node.removeChild(child);
+            continue;
+          }
           while (child.attributes.length > 0) child.removeAttribute(child.attributes[0].name);
           if (keepColspan > 1 && keepColspan <= 50) child.setAttribute('colspan', String(keepColspan));
           if (keepRowspan > 1 && keepRowspan <= 200) child.setAttribute('rowspan', String(keepRowspan));
           if (keepLang) child.setAttribute('data-lang', keepLang);
+          if (keepHl) child.setAttribute('data-hl', keepHl);
           walk(child);
         }
       }
@@ -4364,7 +4524,7 @@ function renderCompactTaskCard(t) {
   const estH = Number(t.estimatedHours || 0).toFixed(1);
   const isOv = isTaskDirectlyOverdue(t, today);
   return `
-    <div class="task-item" style="padding:11px 12px;" onclick="openTaskModal('${t.id}')" title="Click to edit task">
+    <div class="task-item" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''} style="padding:11px 12px;" onclick="openTaskModal('${t.id}')" title="Click to edit task">
       <div class="task-title-row">
         <input type="checkbox" ${t.status === 'Done' ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleTaskDone('${t.id}')" title="Mark task Done / To do" />
         <span class="task-title ${t.status === 'Done' ? 'done' : ''}" style="font-size:0.9rem;">${esc(t.title)}</span>
@@ -4770,7 +4930,8 @@ function captureTaskFilterSnapshot() {
     due: f.due || '',
     assignees: Array.isArray(f.assignees) ? [...f.assignees] : [],
     team: f.team || '',
-    planned: f.planned || ''
+    planned: f.planned || '',
+    color: f.color || ''
   };
 }
 
@@ -4904,6 +5065,7 @@ function countActiveExtraFilters() {
   if (f.status !== '__open__' && f.status !== 'Blocked') cnt++;
   if (f.priority) cnt++;
   if (f.planned) cnt++;
+  if (f.color) cnt++;
   const namedAssignees = (Array.isArray(f.assignees) ? f.assignees : []).filter(x => x !== '__me__' && x !== '__my_team__' && x !== '__delegated__');
   if (namedAssignees.length > 0) cnt++;
   return cnt;
@@ -5021,6 +5183,11 @@ function getFilteredTasks() {
     if (f.priority && t.priority !== f.priority) return false;
     if (f.planned === 'planned' && !isTaskPlanned(t)) return false;
     if (f.planned === 'nonplanned' && isTaskPlanned(t)) return false;
+    if (f.color) {
+      const tc = normalizeHighlightColor(t.color);
+      if (f.color === '__any__' && !tc) return false;
+      if (f.color !== '__any__' && tc !== f.color) return false;
+    }
     if (f.team) {
       const matchesTeam = (rawName) => {
         const clean = (rawName || '').trim();
@@ -5258,6 +5425,10 @@ function renderActiveFilterPills() {
   if (f.planned) {
     pills.push({ label: f.planned === 'planned' ? '🗓️ Planned' : '📋 Non-planned', clear: "state.ui.taskFilters.planned='';render()" });
   }
+  if (f.color) {
+    const cLbl = f.color === '__any__' ? 'Any Colour' : (HL_COLORS.find(c => c.id === f.color)?.label || f.color);
+    pills.push({ label: `🖍️ ${cLbl}`, clear: "state.ui.taskFilters.color='';render()" });
+  }
   if (f.search) {
     pills.push({ label: `🔍 "${f.search}"`, clear: "state.ui.taskFilters.search='';render()" });
   }
@@ -5452,6 +5623,14 @@ function renderTasks(el) {
               <option value="nonplanned" ${f.planned === 'nonplanned' ? 'selected' : ''}>📋 Non-planned Only</option>
             </select>
           </div>
+          <div>
+            <label>Highlight Colour</label>
+            <select onchange="state.ui.taskFilters.color=this.value;render()">
+              <option value="" ${!f.color ? 'selected' : ''}>All Colours</option>
+              <option value="__any__" ${f.color === '__any__' ? 'selected' : ''}>🖍️ Highlighted Only</option>
+              ${HL_COLORS.map(c => `<option value="${c.id}" ${f.color === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+            </select>
+          </div>
         </div>
         ${renderAssigneeProgressStrip()}
       </div>
@@ -5479,7 +5658,7 @@ function refreshTaskResults() {
 }
 
 function clearTaskFilters() {
-  state.ui.taskFilters = { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', defaultApplied: true };
+  state.ui.taskFilters = { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', color: '', defaultApplied: true };
   state.ui.activeTaskPresetId = '';
   state.ui.hideCompleted = true;
   render();
@@ -5527,7 +5706,7 @@ function renderTaskList(tasks) {
     const safeTTeam = esc(tTeam).replace(/'/g, "\\'");
 
     return `
-      <div class="task-item" onclick="openTaskModal('${t.id}')" title="Click to edit task">
+      <div class="task-item" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''} onclick="openTaskModal('${t.id}')" title="Click to edit task">
         <div>
           <div class="task-title-row">
             <input type="checkbox" ${t.status === 'Done' ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleTaskDone('${t.id}')" title="Toggle Done" />
@@ -5885,7 +6064,7 @@ function renderTodoView(tasks) {
     const blocker = isTaskBlockedByUnfinished(t);
 
     return `
-      <div class="ms-todo-row ${isSel ? 'selected' : ''}" onclick="selectTodoTask('${t.id}')">
+      <div class="ms-todo-row ${isSel ? 'selected' : ''}" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''} onclick="selectTodoTask('${t.id}')">
         <button type="button" class="ms-todo-check ${isDone ? 'checked' : ''}"
           onclick="event.stopPropagation();toggleTaskDone('${t.id}')"
           title="${isDone ? 'Mark as To do' : 'Mark as Done'}">✓</button>
@@ -5932,7 +6111,7 @@ function renderTodoView(tasks) {
     const tTeam = t.assignee ? ((tAssigneeMeta?.team || '').trim()) : getMyTeam();
 
     detailHtml = `
-      <aside class="ms-todo-detail-pane">
+      <aside class="ms-todo-detail-pane" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''}>
         <div class="ms-todo-detail-head">
           <button type="button" class="ms-todo-check ${isDone ? 'checked' : ''}"
             onclick="toggleTaskDone('${t.id}')"
@@ -6072,7 +6251,7 @@ function renderKanban(tasks) {
               const subs = t.subtasks || [];
               const doneSubs = subs.filter(s => s.status === 'Done').length;
               return `
-                <div class="kanban-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}')" onclick="openTaskModal('${t.id}')" title="Click to edit task">
+                <div class="kanban-card" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''} draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}')" onclick="openTaskModal('${t.id}')" title="Click to edit task">
                   <div style="font-weight:700;font-size:0.88rem;margin-bottom:6px;">
                     ${blocker ? '<span title="Blocked by ' + esc(blocker.title) + '">⚠️ </span>' : ''}${esc(t.title)}
                   </div>
@@ -6337,11 +6516,16 @@ function openTaskModal(taskId = null, opts = {}) {
         </div>
       </div>
 
+      <div class="form-group" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <label style="margin:0;">🖍️ Card Highlight</label>
+        ${renderCardColorPicker('tColor', t?.color || '')}
+      </div>
+
       <div class="form-group">
         <label>Description</label>
         ${renderRteToolbar('tDesc')}
         <div class="rte-editor desc-editor" id="tDesc" contenteditable="true" data-placeholder="Extra context or acceptance criteria...">${sanitizeNoteHtml(t?.description || '')}</div>
-        <div class="field-hint">Tips: <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <strong>{ } Code</strong> or <code>&#96;&#96;&#96;</code> + Enter for code snippets (Shift+Enter to exit) • Paste formatted tables from Excel/Sheets.</div>
+        <div class="field-hint">Tips: <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
       </div>
 
       <div class="modal-subtask-grid-wrap">
@@ -6485,6 +6669,7 @@ function saveTaskForm(e, taskId) {
       projectId,
       stageId,
       title,
+      color: normalizeHighlightColor(document.getElementById('tColor')?.value || ''),
       assignee: (document.getElementById('tAssignee')?.value || '').trim(),
       description: safeDesc,
       status: document.getElementById('tStatus')?.value || 'To do',
@@ -7274,6 +7459,7 @@ function buildNoteRecords(rawNote) {
   const meta = {
     id,
     title,
+    color: normalizeHighlightColor(rawNote?.color || ''),
     snippet: compactSnippet,
     tags,
     projectId: rawNote?.projectId || '',
@@ -7547,6 +7733,7 @@ async function exportAllNotesFull() {
     return {
       id: m.id,
       title: m.title,
+      color: normalizeHighlightColor(m.color || ''),
       body: b ? b.bodyHtml : (m.snippet ? `<p>${esc(m.snippet)}</p>` : ''),
       projectId: m.projectId || '',
       taskId: m.taskId || '',
@@ -7590,13 +7777,19 @@ function getAllNoteHashtags() {
 function getFilteredNotesWithTerms() {
   const rawQuery = (state.ui.noteSearch || '').trim();
   const activeTag = (state.ui.noteHashtag || '').trim().replace(/^#+/, '').toLowerCase();
+  const activeColor = normalizeHighlightColor(state.ui.noteColor || '');
+  const matchesMetaFilters = (m) => {
+    if (activeTag && !(m.tags || []).includes(activeTag)) return false;
+    if (activeColor && normalizeHighlightColor(m.color) !== activeColor) return false;
+    return true;
+  };
   const allMetas = state.notesMeta || [];
   const metaById = new Map();
   allMetas.forEach(m => metaById.set(m.id, m));
 
   if (!rawQuery) {
-    const items = activeTag
-      ? allMetas.filter(n => (n.tags || []).includes(activeTag))
+    const items = (activeTag || activeColor)
+      ? allMetas.filter(matchesMetaFilters)
       : allMetas;
     return { items, termsById: new Map(), engine: isMiniSearchAvailable() ? 'minisearch' : 'fallback', query: '' };
   }
@@ -7623,7 +7816,7 @@ function getFilteredNotesWithTerms() {
     hits.forEach(hit => {
       const m = metaById.get(hit.id);
       if (!m) return;
-      if (activeTag && !(m.tags || []).includes(activeTag)) return;
+      if (!matchesMetaFilters(m)) return;
       items.push(m);
       const matched = new Set([...(hit.terms || []), ...rawQueryTokens]);
       termsById.set(m.id, Array.from(matched));
@@ -7637,7 +7830,7 @@ function getFilteredNotesWithTerms() {
   const termsById = new Map();
 
   allMetas.forEach(m => {
-    if (activeTag && !(m.tags || []).includes(activeTag)) return;
+    if (!matchesMetaFilters(m)) return;
     const cachedBody = notesBodyCache.get(m.id);
     const hayText = `${m.title || ''} ${(m.tags || []).join(' ')} ${cachedBody ? cachedBody.plainText : (m.snippet || '')}`;
     const hayLower = hayText.toLowerCase();
@@ -7734,7 +7927,7 @@ function renderSingleNoteCardHtml(n, activeTag) {
   const dateLabel = new Date(n.updatedAt || n.createdAt).toLocaleDateString();
   const tags = n.tags || [];
   return `
-    <div class="card keep-note-card" data-note-card-id="${esc(n.id)}" onclick="openNoteModal('${n.id}')" title="Click to open & edit note">
+    <div class="card keep-note-card" data-note-card-id="${esc(n.id)}" ${normalizeHighlightColor(n.color) ? `data-hl-card="${normalizeHighlightColor(n.color)}"` : ''} onclick="openNoteModal('${n.id}')" title="Click to open & edit note">
       <div class="card-header" style="margin-bottom:8px;">
         <div style="min-width:0;flex:1;">
           <div class="card-title">${esc(n.title)}</div>
@@ -7884,6 +8077,8 @@ function renderNotes(el) {
 
   const topTags = getAllNoteHashtags();
   const activeTag = state.ui.noteHashtag || '';
+  const activeColor = normalizeHighlightColor(state.ui.noteColor || '');
+  const usedColors = new Set((state.notesMeta || []).map(n => normalizeHighlightColor(n.color)).filter(Boolean));
   const hasMiniSearch = isMiniSearchAvailable();
 
   el.innerHTML = `
@@ -7904,8 +8099,20 @@ function renderNotes(el) {
 
     <div class="filter-bar" style="margin-bottom:10px;">
       <input type="text" id="noteSearchInput" style="max-width:400px;" placeholder="🔍 Fuzzy search title, body, or #hashtag (typos OK)..." value="${esc(state.ui.noteSearch)}" oninput="onNoteSearchInput(this.value)" />
+      ${(usedColors.size > 0 || activeColor) ? `
+        <div class="color-filter-pill-row" title="Filter notes by highlight colour">
+          <span style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Colour:</span>
+          ${HL_COLORS.filter(c => usedColors.has(c.id) || activeColor === c.id).map(c => `
+            <button type="button" class="card-hl-dot sw-${c.id} ${activeColor === c.id ? 'active' : ''}"
+              style="width:19px;height:19px;font-size:0.65rem;"
+              onclick="state.ui.noteColor=(state.ui.noteColor==='${c.id}'?'':'${c.id}');state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()"
+              title="Filter by ${c.label}">${activeColor === c.id ? '✓' : ''}</button>
+          `).join('')}
+        </div>
+      ` : ''}
       ${state.ui.noteSearch ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteSearch='';state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()">Clear search</button>` : ''}
       ${activeTag ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteHashtag='';state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()">Clear #${esc(activeTag)}</button>` : ''}
+      ${activeColor ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.noteColor='';state.ui.notesVisibleCount=${NOTES_PAGE_SIZE};render()">Clear colour</button>` : ''}
     </div>
 
     ${topTags.length > 0 ? `
@@ -8049,15 +8256,21 @@ async function openNoteModal(noteId = null) {
             </select>
           </div>
         </div>
-        <div class="form-group">
-          <label>Tags (comma-separated)</label>
-          <input type="text" id="nTags" value="${esc((meta?.tags || []).join(', '))}" placeholder="e.g. meeting, design, client" />
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tags (comma-separated)</label>
+            <input type="text" id="nTags" value="${esc((meta?.tags || []).join(', '))}" placeholder="e.g. meeting, design, client" />
+          </div>
+          <div class="form-group">
+            <label>🖍️ Card Highlight</label>
+            ${renderCardColorPicker('nColor', meta?.color || '')}
+          </div>
         </div>
         <div class="form-group" style="margin-bottom:4px;">
           <label>Note Content</label>
           ${renderRteToolbar('nBody')}
           <div class="rte-editor" id="nBody" contenteditable="true">${sanitizeNoteHtml(bodyHtml)}</div>
-          <div class="field-hint">Tips: <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <strong>{ } Code</strong> or <code>&#96;&#96;&#96;</code> + Enter for code snippets (Shift+Enter to exit) • Paste formatted tables from Excel/Sheets.</div>
+          <div class="field-hint">Tips: <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
         </div>
       </div>
       <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
@@ -8154,6 +8367,13 @@ function exportNoteToPdf(noteId = '') {
   .note-content ul ul ul { list-style-type: square; margin: 2px 0; }
   .note-content ol ol { list-style-type: lower-alpha; margin: 2px 0; }
   .note-content s, .note-content strike, .note-content del { text-decoration: line-through; color: #64748b; }
+  .note-content mark[data-hl] { border-radius: 3px; padding: 0 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .note-content mark[data-hl="yellow"] { background: #fef08a; color: #422006; }
+  .note-content mark[data-hl="green"]  { background: #bbf7d0; color: #052e16; }
+  .note-content mark[data-hl="blue"]   { background: #bae6fd; color: #082f49; }
+  .note-content mark[data-hl="pink"]   { background: #fbcfe8; color: #500724; }
+  .note-content mark[data-hl="orange"] { background: #fed7aa; color: #431407; }
+  .note-content mark[data-hl="purple"] { background: #e9d5ff; color: #3b0764; }
   .note-content code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 9pt;
@@ -8253,6 +8473,11 @@ function renderRteToolbar(editorId) {
       <button type="button" class="btn btn-xs" onmousedown="event.preventDefault()" onclick="rteToggleLineComplete('${editorId}')" title="Mark / unmark entire line completed with strikethrough (Ctrl+Enter — no selection needed)">✓ Line</button>
       <button type="button" class="btn btn-xs" onmousedown="event.preventDefault()" onclick="formatRichEditor('${editorId}','heading')" title="Heading"><b>H</b></button>
       <span class="rte-sep"></span>
+      <span class="rte-hl-group" title="Highlight selected text (or current line if nothing selected). Shortcut: Ctrl+Shift+H">
+        ${HL_COLORS.map(c => `<button type="button" class="rte-hl-swatch sw-${c.id}" onmousedown="event.preventDefault()" onclick="rteApplyHighlight('${editorId}','${c.id}')" title="Highlight ${c.label}${c.id === 'yellow' ? ' (Ctrl+Shift+H)' : ''}"></button>`).join('')}
+        <button type="button" class="rte-hl-swatch sw-clear" onmousedown="event.preventDefault()" onclick="rteApplyHighlight('${editorId}','')" title="Remove text highlight">✕</button>
+      </span>
+      <span class="rte-sep"></span>
       <button type="button" class="btn btn-xs" onmousedown="event.preventDefault()" onclick="formatRichEditor('${editorId}','list')" title="Bullet list">• List</button>
       <button type="button" class="btn btn-xs" onmousedown="event.preventDefault()" onclick="formatRichEditor('${editorId}','olist')" title="Numbered list">1. List</button>
       <button type="button" class="btn btn-xs" onmousedown="event.preventDefault()" onclick="rteIndentList('${editorId}')" title="Indent / Nest bullet (Tab or Ctrl+])">⇥</button>
@@ -8288,6 +8513,243 @@ function formatRichEditor(editorId, type) {
   if (type === 'completeLine') rteToggleLineComplete(editorId);
   if (type === 'inlineCode') rteToggleInlineCode(editorId);
   if (type === 'codeBlock') rteInsertCodeBlock(editorId);
+}
+
+function getRteHighlightMarkAncestor(node, editor) {
+  let cur = node && node.nodeType === 3 ? node.parentElement : node;
+  while (cur && cur !== editor) {
+    if (cur.nodeType === 1 && cur.tagName === 'MARK' && cur.hasAttribute('data-hl')) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+function unwrapRteMarkElement(markEl) {
+  if (!markEl || !markEl.parentNode) return;
+  const parent = markEl.parentNode;
+  while (markEl.firstChild) parent.insertBefore(markEl.firstChild, markEl);
+  parent.removeChild(markEl);
+}
+
+function mergeAdjacentRteHighlightMarks(root) {
+  if (!root || root.nodeType !== 1) return;
+  const marks = Array.from(root.querySelectorAll('mark[data-hl]'));
+  marks.forEach(m => {
+    if (!m.isConnected || !m.parentNode) return;
+    if (!m.textContent) {
+      m.remove();
+      return;
+    }
+    const color = m.getAttribute('data-hl');
+    let next = m.nextSibling;
+    while (next && next.nodeType === 1 && next.tagName === 'MARK' && next.getAttribute('data-hl') === color) {
+      const toMerge = next;
+      next = toMerge.nextSibling;
+      while (toMerge.firstChild) m.appendChild(toMerge.firstChild);
+      toMerge.remove();
+    }
+  });
+}
+
+function splitMarkAroundChildNode(markEl, targetChild) {
+  // Split markEl so targetChild is extracted out into markEl.parentNode while preserving before/after siblings
+  const parent = markEl.parentNode;
+  if (!parent) return;
+  const color = markEl.getAttribute('data-hl');
+  const kids = Array.from(markEl.childNodes);
+  const idx = kids.indexOf(targetChild);
+  if (idx === -1) return;
+
+  const before = kids.slice(0, idx);
+  const after = kids.slice(idx + 1);
+
+  if (before.length > 0) {
+    const leftMark = document.createElement('mark');
+    leftMark.setAttribute('data-hl', color);
+    before.forEach(n => leftMark.appendChild(n));
+    parent.insertBefore(leftMark, markEl);
+  }
+  parent.insertBefore(targetChild, markEl);
+  if (after.length > 0) {
+    const rightMark = document.createElement('mark');
+    rightMark.setAttribute('data-hl', color);
+    after.forEach(n => rightMark.appendChild(n));
+    parent.insertBefore(rightMark, markEl);
+  }
+  parent.removeChild(markEl);
+}
+
+function rteApplyHighlight(editorId, colorInput) {
+  const editor = typeof editorId === 'string' ? document.getElementById(editorId) : editorId;
+  if (!editor) return false;
+  editor.focus();
+  if (getRteActivePre(editor)) return false;
+
+  const color = normalizeHighlightColor(colorInput);
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return false;
+  let range = sel.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) return false;
+
+  // Collapsed caret behavior:
+  // 1) If inside an existing <mark data-hl>, Clear or same-color removes it, other color swaps it.
+  // 2) Otherwise, if a color was clicked, highlight the entire current line/bullet.
+  if (sel.isCollapsed) {
+    const activeMark = getRteHighlightMarkAncestor(sel.anchorNode, editor);
+    if (activeMark) {
+      if (!color || activeMark.getAttribute('data-hl') === color) {
+        const anchorNode = sel.anchorNode;
+        const anchorOffset = sel.anchorOffset;
+        unwrapRteMarkElement(activeMark);
+        try {
+          if (anchorNode && editor.contains(anchorNode)) {
+            const r = document.createRange();
+            const maxOff = anchorNode.nodeType === 3 ? anchorNode.nodeValue.length : anchorNode.childNodes.length;
+            r.setStart(anchorNode, Math.min(anchorOffset, maxOff));
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        } catch (e) {}
+      } else {
+        activeMark.setAttribute('data-hl', color);
+      }
+      mergeAdjacentRteHighlightMarks(editor);
+      return true;
+    }
+
+    if (!color) return false;
+    const seg = getRteLineSegmentAtPoint(editor, sel.anchorNode, sel.anchorOffset);
+    if (!seg || seg.nodes.length === 0) return false;
+    const lineRange = document.createRange();
+    lineRange.setStartBefore(seg.nodes[0]);
+    lineRange.setEndAfter(seg.nodes[seg.nodes.length - 1]);
+    range = lineRange;
+  }
+
+  // Collect all text nodes intersecting the target range (excluding code blocks)
+  const rawTextNodes = [];
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.length) return NodeFilter.FILTER_REJECT;
+      let p = node.parentElement;
+      while (p && p !== editor) {
+        if (p.tagName === 'PRE') return NodeFilter.FILTER_REJECT;
+        p = p.parentElement;
+      }
+      try {
+        return range.intersectsNode(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      } catch (e) {
+        return NodeFilter.FILTER_REJECT;
+      }
+    }
+  });
+  let tn;
+  while ((tn = walker.nextNode())) rawTextNodes.push(tn);
+  if (rawTextNodes.length === 0) return false;
+
+  // Split boundary text nodes so only the exact selected substring is wrapped/unwrapped
+  const targetNodes = [];
+  const startContainer = range.startContainer;
+  const startOffset = range.startOffset;
+  const endContainer = range.endContainer;
+  const endOffset = range.endOffset;
+
+  rawTextNodes.forEach(node => {
+    let segNode = node;
+    const isStart = (node === startContainer);
+    const isEnd = (node === endContainer);
+    if (isStart && isEnd) {
+      if (endOffset <= startOffset) return;
+      if (endOffset < segNode.nodeValue.length) segNode.splitText(endOffset);
+      if (startOffset > 0) segNode = segNode.splitText(startOffset);
+    } else if (isStart) {
+      if (startOffset >= segNode.nodeValue.length) return;
+      if (startOffset > 0) segNode = segNode.splitText(startOffset);
+    } else if (isEnd) {
+      if (endOffset <= 0) return;
+      if (endOffset < segNode.nodeValue.length) segNode.splitText(endOffset);
+    }
+    if (segNode.nodeValue && segNode.nodeValue.length > 0) {
+      targetNodes.push(segNode);
+    }
+  });
+  if (targetNodes.length === 0) return false;
+
+  const visibleTargetNodes = targetNodes.filter(n => n.nodeValue.trim().length > 0);
+  const checkNodes = visibleTargetNodes.length > 0 ? visibleTargetNodes : targetNodes;
+
+  // Determine whether every selected text node already has this exact highlight color (toggle off)
+  const allAlreadySameColor = Boolean(color) && checkNodes.every(n => {
+    const m = getRteHighlightMarkAncestor(n, editor);
+    return Boolean(m && m.getAttribute('data-hl') === color);
+  });
+
+  const shouldRemove = (!color || allAlreadySameColor);
+
+  targetNodes.forEach(node => {
+    const existingMark = getRteHighlightMarkAncestor(node, editor);
+    if (shouldRemove) {
+      if (!existingMark) return;
+      // Lift node cleanly out of existingMark (splitting if needed so unselected text remains highlighted)
+      let cur = node;
+      while (cur.parentElement && cur.parentElement !== existingMark) {
+        cur = cur.parentElement;
+      }
+      if (existingMark.childNodes.length === 1) {
+        unwrapRteMarkElement(existingMark);
+      } else {
+        splitMarkAroundChildNode(existingMark, cur);
+      }
+      return;
+    }
+
+    if (existingMark) {
+      if (existingMark.getAttribute('data-hl') === color) return;
+      let cur = node;
+      while (cur.parentElement && cur.parentElement !== existingMark) {
+        cur = cur.parentElement;
+      }
+      if (existingMark.childNodes.length === 1) {
+        existingMark.setAttribute('data-hl', color);
+      } else {
+        splitMarkAroundChildNode(existingMark, cur);
+        const newMark = document.createElement('mark');
+        newMark.setAttribute('data-hl', color);
+        node.parentNode.insertBefore(newMark, node);
+        newMark.appendChild(node);
+      }
+    } else {
+      const newMark = document.createElement('mark');
+      newMark.setAttribute('data-hl', color);
+      node.parentNode.insertBefore(newMark, node);
+      newMark.appendChild(node);
+    }
+  });
+
+  mergeAdjacentRteHighlightMarks(editor);
+
+  // Keep selection around the affected range (or place caret at end if collapsed line highlight)
+  try {
+    const first = targetNodes[0];
+    const last = targetNodes[targetNodes.length - 1];
+    if (first && last && editor.contains(first) && editor.contains(last)) {
+      const r = document.createRange();
+      if (sel.isCollapsed) {
+        r.setStartAfter(last);
+        r.collapse(true);
+      } else {
+        r.setStart(first, 0);
+        r.setEnd(last, last.nodeValue.length);
+      }
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  } catch (e) {}
+
+  return true;
 }
 
 const RTE_BLOCK_TAGS = new Set(['LI', 'P', 'DIV', 'H2', 'H3', 'TD', 'TH', 'BLOCKQUOTE']);
@@ -9427,6 +9889,14 @@ function initRichEditorTableSupport(editorId) {
       return;
     }
 
+    // Ctrl+Shift+H / Cmd+Shift+H: Toggle Yellow colour highlight on selection (or current line)
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key || '').toLowerCase() === 'h') {
+      e.preventDefault();
+      e.stopPropagation();
+      rteApplyHighlight(editor, 'yellow');
+      return;
+    }
+
     // Ctrl+Shift+X / Cmd+Shift+X or Alt+Shift+5: Strikethrough formatting
     if (
       ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key || '').toLowerCase() === 'x') ||
@@ -9540,6 +10010,7 @@ async function saveNoteForm(e, noteId) {
   const rec = buildNoteRecords({
     id: existingMeta ? existingMeta.id : uid('note'),
     title: draftTitle,
+    color: normalizeHighlightColor(document.getElementById('nColor')?.value || ''),
     projectId: document.getElementById('nProject').value,
     taskId: document.getElementById('nTask').value,
     tags: manualTags,
@@ -9668,6 +10139,7 @@ function normalizeExternalNoteToCadence(raw) {
   return {
     id: uid('note'),
     title,
+    color: normalizeHighlightColor(raw.color || ''),
     body: cleanBody,
     projectId,
     taskId,
@@ -14421,7 +14893,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.72';
+const CADENCE_VERSION = 'v1.73';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
