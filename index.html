@@ -1030,13 +1030,6 @@
     text-decoration: underline dotted var(--budgeted);
     text-underline-offset: 3px;
   }
-  .reconcile-banner {
-    background: var(--budgeted-soft);
-    border: 1px solid var(--budgeted);
-    border-radius: var(--radius);
-    padding: 12px 14px;
-    margin-bottom: 16px;
-  }
   .tt-summary-table td.is-weekend-col, .tt-summary-table th.is-weekend-col {
     opacity: 0.68;
     min-width: 54px;
@@ -1047,7 +1040,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 6px;
     white-space: nowrap;
   }
   .tt-act-chip {
@@ -1061,19 +1054,6 @@
     line-height: 1.25;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-  }
-  .tt-plus-sep {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    opacity: 0.35;
-    transition: opacity 0.14s, color 0.14s;
-  }
-  .tt-matrix-cell-inner.has-bud .tt-plus-sep,
-  .tt-matrix-cell-inner:hover .tt-plus-sep,
-  .tt-matrix-cell-inner:focus-within .tt-plus-sep {
-    opacity: 1;
-    color: var(--budgeted);
   }
   .tt-bud-input {
     width: 54px !important;
@@ -1120,12 +1100,29 @@
     color: var(--budgeted) !important;
   }
   .tt-cell-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.25;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tt-tot-lbl {
     font-size: 0.66rem;
     font-weight: 600;
     color: var(--text-muted);
-    line-height: 1.2;
-    margin-top: 2px;
-    font-variant-numeric: tabular-nums;
+    text-transform: lowercase;
+  }
+  .tt-summary-table tr.tt-total-row-budgeted td {
+    font-weight: 800;
+    background: var(--budgeted-soft);
+    color: var(--budgeted);
+    border-top: 1px dashed rgba(139, 92, 246, 0.4);
+    border-bottom: none;
+  }
+  .tt-summary-table tr.tt-total-row-budgeted td.tt-row-total {
+    color: var(--budgeted);
+    background: var(--budgeted-soft);
   }
   .tt-summary-footer {
     display: flex;
@@ -1136,19 +1133,6 @@
     margin-top: 12px;
     padding-top: 10px;
     border-top: 1px dashed var(--border);
-  }
-  .reconcile-item-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 7px 10px;
-    margin-top: 6px;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    font-size: 0.83rem;
   }
   .day-legend {
     display: inline-flex;
@@ -2612,7 +2596,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.62</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.63</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2649,7 +2633,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.62 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.63 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3257,18 +3241,6 @@ function getTimeEntryType(entry) {
   const t = (entry && entry.entryType) ? String(entry.entryType).toLowerCase() : 'actual';
   if (t === 'budgeted' || t === 'adjustment') return t;
   return 'actual';
-}
-
-function getFirstWorkingDayOfNextMonth(dateStr) {
-  const parts = String(dateStr || todayStr()).split('-').map(Number);
-  const y = parts[0] || new Date().getFullYear();
-  const m = parts[1] || (new Date().getMonth() + 1);
-  // m is 1-based; new Date(y, m, 1) gives 1st of next month
-  const dt = new Date(y, m, 1);
-  const day = dt.getDay();
-  if (day === 6) dt.setDate(dt.getDate() + 2);
-  else if (day === 0) dt.setDate(dt.getDate() + 1);
-  return formatLocalDate(dt);
 }
 
 function getActualSecondsForTask(taskId, includeSubtasks = true) {
@@ -8476,9 +8448,7 @@ function renderTimeEntriesTable(entries) {
             const isAdj = eType === 'adjustment';
             let typeBadge = `<span class="badge b-todo">Actual</span>`;
             if (isBudgeted) {
-              typeBadge = entry.reconciled
-                ? `<span class="badge b-budgeted" title="Budgeted entry reconciled">🔮 Budgeted • ✓ Reconciled</span>`
-                : `<span class="badge b-budgeted" title="Month-end budgeted timesheet entry">🔮 Budgeted</span>`;
+              typeBadge = `<span class="badge b-budgeted" title="Month-end budgeted timesheet entry">🔮 Budgeted</span>`;
             } else if (isAdj) {
               typeBadge = `<span class="badge b-adjustment" title="Next-month variance true-up adjustment">⚖️ Variance Adj</span>`;
             }
@@ -8497,7 +8467,6 @@ function renderTimeEntriesTable(entries) {
                 <td style="white-space:nowrap;${durColor}"><strong>${entry.durationSeconds > 0 && isAdj ? '+' : ''}${formatDuration(entry.durationSeconds)}</strong> <span style="font-size:0.75rem;color:var(--text-muted)">(${signedHours})</span></td>
                 <td>${esc(entry.note || '')}</td>
                 <td style="white-space:nowrap;">
-                  ${isBudgeted && !entry.reconciled ? `<button class="btn btn-xs btn-primary" onclick="openReconcileBudgetModal('${entry.id}')" title="Reconcile budgeted vs actual hours and log variance adjustment next month">⚖️ Reconcile</button>` : ''}
                   <button class="btn btn-xs" onclick="openTimeEntryModal('${entry.id}')">Edit</button>
                   <button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="deleteTimeEntry('${entry.id}')">Delete</button>
                 </td>
@@ -8624,17 +8593,20 @@ function removeProjectFromWeeklySummary(weekStart, projId) {
   render();
 }
 
-function formatMatrixSubBreakdown(actSec, budSec, budgetOnlyMode = false) {
+function renderWeeklyRowTotalHtml(actSec, budSec, budgetOnlyMode = false) {
   if (budgetOnlyMode) {
-    return actSec !== 0 ? `<div class="tt-cell-sub">${(actSec / 3600).toFixed(2)}h act</div>` : '';
+    return `<div style="color:var(--budgeted);">${(budSec / 3600).toFixed(2)}h</div>`;
   }
-  if (budSec > 0 && actSec !== 0) {
-    return `<div class="tt-cell-sub">${(actSec / 3600).toFixed(2)}a + <span style="color:var(--budgeted);">${(budSec / 3600).toFixed(2)}b</span></div>`;
+  if (actSec !== 0 && budSec > 0) {
+    return `<div>${(actSec / 3600).toFixed(2)}h <span class="tt-tot-lbl">act</span></div><div class="tt-cell-sub" style="color:var(--budgeted);font-weight:700;">🔮 ${(budSec / 3600).toFixed(2)}h bud</div>`;
+  }
+  if (actSec !== 0) {
+    return `<div>${(actSec / 3600).toFixed(2)}h</div>`;
   }
   if (budSec > 0) {
-    return `<div class="tt-cell-sub" style="color:var(--budgeted);">🔮 budgeted</div>`;
+    return `<div style="color:var(--budgeted);">🔮 ${(budSec / 3600).toFixed(2)}h <span class="tt-tot-lbl">bud</span></div>`;
   }
-  return '';
+  return `<div style="opacity:0.45;">0.00h</div>`;
 }
 
 function onWeeklyBudgetInput(inputEl) {
@@ -8708,7 +8680,6 @@ function commitWeeklyBudgetInput(inputEl) {
   } else if (matching.length > 0) {
     matching[0].durationSeconds = secs;
     matching[0].date = dateStr;
-    matching[0].reconciled = false;
     if (matching.length > 1) {
       const dropIds = new Set(matching.slice(1).map(e => e.id));
       state.timeEntries = state.timeEntries.filter(e => !dropIds.has(e.id));
@@ -8721,7 +8692,6 @@ function commitWeeklyBudgetInput(inputEl) {
       taskId: '',
       subtaskId: null,
       entryType: 'budgeted',
-      reconciled: false,
       billable: Boolean(proj ? proj.billable : true),
       date: dateStr,
       durationSeconds: secs,
@@ -8789,11 +8759,10 @@ function recalcWeeklySummaryTotalsDOM() {
     grandAct += rowAct;
     grandBud += rowBud;
 
-    const rowDisplaySec = budgetOnlyMode ? rowBud : (rowAct + rowBud);
     const rowTotalEl = document.getElementById(`ttRowTotal_${rowIdx}`);
     if (rowTotalEl) {
-      rowTotalEl.innerHTML = `<div>${(rowDisplaySec / 3600).toFixed(2)}h</div>${formatMatrixSubBreakdown(rowAct, rowBud, budgetOnlyMode)}`;
-      rowTotalEl.title = `Total: ${formatDuration(rowDisplaySec)} (Actual/Adj: ${(rowAct / 3600).toFixed(2)}h, Budgeted: ${(rowBud / 3600).toFixed(2)}h)`;
+      rowTotalEl.innerHTML = renderWeeklyRowTotalHtml(rowAct, rowBud, budgetOnlyMode);
+      rowTotalEl.title = `Actual: ${(rowAct / 3600).toFixed(2)}h | Budgeted: ${(rowBud / 3600).toFixed(2)}h`;
     }
 
     const budBadgeEl = document.getElementById(`ttRowBudBadge_${rowIdx}`);
@@ -8807,39 +8776,62 @@ function recalcWeeklySummaryTotalsDOM() {
     }
   });
 
+  // Update Actual Daily Total row (strictly Actual only)
   dayDates.forEach(dStr => {
     const aSec = dayAct[dStr] || 0;
-    const bSec = dayBud[dStr] || 0;
-    const dispSec = budgetOnlyMode ? bSec : (aSec + bSec);
-    const dispHrs = dispSec / 3600;
-    const dayCell = document.getElementById(`ttDayTotal_${dStr}`);
-    if (dayCell) {
-      if (dispSec !== 0 || bSec > 0) {
-        const colorStyle = !budgetOnlyMode && dispSec !== 0
-          ? (Math.abs(dispHrs - 8) < 0.01 ? 'color:var(--success);' : (dispHrs > 8 ? 'color:var(--warning);' : ''))
-          : (bSec > 0 ? 'color:var(--budgeted);' : '');
-        dayCell.innerHTML = `<div style="${colorStyle}">${dispHrs.toFixed(2)}h</div>${formatMatrixSubBreakdown(aSec, bSec, budgetOnlyMode)}`;
-        dayCell.title = `${dStr}: ${formatDuration(dispSec)} (Actual/Adj: ${(aSec / 3600).toFixed(2)}h, Budgeted: ${(bSec / 3600).toFixed(2)}h)`;
+    const actCell = document.getElementById(`ttDayActTotal_${dStr}`);
+    if (actCell) {
+      if (aSec !== 0) {
+        const aHrs = aSec / 3600;
+        const colorStyle = Math.abs(aHrs - 8) < 0.01 ? 'color:var(--success);' : (aHrs > 8 ? 'color:var(--warning);' : '');
+        actCell.innerHTML = `<span style="${colorStyle}">${aHrs.toFixed(2)}h</span>`;
+        actCell.title = `${dStr} Actual: ${formatDuration(aSec)}`;
       } else {
-        dayCell.innerHTML = `<span style="opacity:0.45;">—</span>`;
-        dayCell.title = '';
+        actCell.innerHTML = `<span style="opacity:0.45;">—</span>`;
+        actCell.title = '';
+      }
+    }
+
+    const bSec = dayBud[dStr] || 0;
+    const budCell = document.getElementById(`ttDayBudTotal_${dStr}`);
+    if (budCell) {
+      if (bSec > 0) {
+        budCell.innerHTML = `<span>${(bSec / 3600).toFixed(2)}h</span>`;
+        budCell.title = `${dStr} Budgeted: ${formatDuration(bSec)}`;
+      } else {
+        budCell.innerHTML = `<span style="opacity:0.45;">—</span>`;
+        budCell.title = '';
       }
     }
   });
 
-  const grandDispSec = budgetOnlyMode ? grandBud : (grandAct + grandBud);
-  const grandEl = document.getElementById('ttGrandTotal');
-  if (grandEl) {
-    grandEl.innerHTML = `<div>${(grandDispSec / 3600).toFixed(2)}h</div>${formatMatrixSubBreakdown(grandAct, grandBud, budgetOnlyMode)}`;
-    grandEl.title = `Week Grand Total: ${formatDuration(grandDispSec)} (Actual/Adj: ${(grandAct / 3600).toFixed(2)}h, Budgeted: ${(grandBud / 3600).toFixed(2)}h)`;
+  const grandActEl = document.getElementById('ttGrandActTotal');
+  if (grandActEl) {
+    grandActEl.textContent = `${(grandAct / 3600).toFixed(2)}h`;
+    grandActEl.title = `Week Actual Total: ${formatDuration(grandAct)}`;
+  }
+
+  const grandBudEl = document.getElementById('ttGrandBudTotal');
+  if (grandBudEl) {
+    grandBudEl.textContent = `${(grandBud / 3600).toFixed(2)}h`;
+    grandBudEl.title = `Week Budgeted Total: ${formatDuration(grandBud)}`;
+  }
+
+  const budRowEl = document.getElementById('ttBudgetTotalRow');
+  if (budRowEl && !budgetOnlyMode) {
+    budRowEl.style.display = grandBud > 0 ? '' : 'none';
   }
 
   const hdrSummaryEl = document.getElementById('ttWeekHeaderSummary');
   if (hdrSummaryEl) {
-    hdrSummaryEl.innerHTML = `
-      Week Total: <strong style="color:var(--text);">${formatDuration(grandDispSec)} (${(grandDispSec / 3600).toFixed(2)}h)</strong>
-      ${grandBud > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 ${(grandBud / 3600).toFixed(2)}h budgeted</span>` : ''}
-    `;
+    if (budgetOnlyMode) {
+      hdrSummaryEl.innerHTML = `<span class="badge b-budgeted">🔮 Budgeted: ${formatDuration(grandBud)} (${(grandBud / 3600).toFixed(2)}h)</span>`;
+    } else {
+      hdrSummaryEl.innerHTML = `
+        Actual: <strong style="color:var(--text);">${formatDuration(grandAct)} (${(grandAct / 3600).toFixed(2)}h)</strong>
+        ${grandBud > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 Budgeted: ${formatDuration(grandBud)} (${(grandBud / 3600).toFixed(2)}h)</span>` : ''}
+      `;
+    }
   }
 }
 
@@ -8848,7 +8840,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
   const canEditBudget = (typeFilter === '' || typeFilter === 'budgeted');
   const budgetOnlyMode = (typeFilter === 'budgeted');
 
-  // Gather all entries in this week (respecting projFilter) so actual hours are ALWAYS available alongside budgeted inputs
+  // Gather all entries in this week (respecting projFilter) so actual hours are always shown alongside budgeted inputs
   const allWeekEntries = state.timeEntries
     .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
     .filter(e => {
@@ -8878,21 +8870,11 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
     return projMap.get(pKey);
   };
 
-  const dayActTotals = {};
-  const dayBudTotals = {};
-  const dayFilteredTotals = {};
-  weekInfo.dates.forEach(d => {
-    dayActTotals[d.dateStr] = 0;
-    dayBudTotals[d.dateStr] = 0;
-    dayFilteredTotals[d.dateStr] = 0;
-  });
-
   allWeekEntries.forEach(e => {
     const eType = getTimeEntryType(e);
     const isBud = eType === 'budgeted';
     const matchesFilter = !typeFilter || eType === typeFilter;
 
-    // If viewing Actual Only or Variance Adj Only, skip entries that don't match the filter
     if (!canEditBudget && !matchesFilter) return;
 
     const row = ensureProjRow(e.projectId);
@@ -8902,17 +8884,14 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
     if (isBud) {
       if (cell) cell.budSec += dur;
       row.budSec += dur;
-      if (dayBudTotals[e.effectiveDate] !== undefined) dayBudTotals[e.effectiveDate] += dur;
     } else {
       if (cell) cell.actSec += dur;
       row.actSec += dur;
-      if (dayActTotals[e.effectiveDate] !== undefined) dayActTotals[e.effectiveDate] += dur;
     }
 
     if (matchesFilter) {
       if (cell) cell.filteredSec += dur;
       row.filteredSec += dur;
-      if (dayFilteredTotals[e.effectiveDate] !== undefined) dayFilteredTotals[e.effectiveDate] += dur;
       if (e.billable) {
         if (cell) cell.billSec += dur;
         row.billSec += dur;
@@ -8932,22 +8911,25 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
     });
   }
 
-  // If filtering strictly to Budgeted Only, drop rows that have neither budgeted hours nor are pinned
   let rows = Array.from(projMap.values());
   if (budgetOnlyMode) {
     rows = rows.filter(r => r.budSec > 0 || r.isPinned);
   }
   rows.sort((a, b) => {
-    const aTot = budgetOnlyMode ? a.budSec : (canEditBudget ? (a.actSec + a.budSec) : a.filteredSec);
-    const bTot = budgetOnlyMode ? b.budSec : (canEditBudget ? (b.actSec + b.budSec) : b.filteredSec);
-    if (bTot !== aTot) return bTot - aTot;
+    if (budgetOnlyMode) {
+      if (b.budSec !== a.budSec) return b.budSec - a.budSec;
+    } else if (canEditBudget) {
+      if (b.actSec !== a.actSec) return b.actSec - a.actSec;
+      if (b.budSec !== a.budSec) return b.budSec - a.budSec;
+    } else {
+      if (b.filteredSec !== a.filteredSec) return b.filteredSec - a.filteredSec;
+    }
     return a.name.localeCompare(b.name);
   });
 
   const grandActSec = rows.reduce((s, r) => s + r.actSec, 0);
   const grandBudSec = rows.reduce((s, r) => s + r.budSec, 0);
   const grandFilteredSec = rows.reduce((s, r) => s + r.filteredSec, 0);
-  const grandDisplaySec = budgetOnlyMode ? grandBudSec : (canEditBudget ? (grandActSec + grandBudSec) : grandFilteredSec);
 
   // Build available projects list for "+ Add Project" dropdown inside Weekly Summary
   const shownProjIds = new Set(rows.map(r => r.key));
@@ -8957,16 +8939,21 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
 
   const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
 
+  const headerSummaryHtml = budgetOnlyMode
+    ? `<span class="badge b-budgeted">🔮 Budgeted: ${formatDuration(grandBudSec)} (${(grandBudSec / 3600).toFixed(2)}h)</span>`
+    : (canEditBudget
+      ? `Actual: <strong style="color:var(--text);">${formatDuration(grandActSec)} (${(grandActSec / 3600).toFixed(2)}h)</strong>${grandBudSec > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 Budgeted: ${formatDuration(grandBudSec)} (${(grandBudSec / 3600).toFixed(2)}h)</span>` : ''}`
+      : `Week Total: <strong style="color:var(--text);">${formatDuration(grandFilteredSec)} (${(grandFilteredSec / 3600).toFixed(2)}h)</strong>`);
+
   return `
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header">
         <div>
           <div class="card-title">📊 Weekly Summary (Projects × Dates)</div>
-          <div class="field-hint">${esc(weekInfo.label)}${projFilter ? ` • Filtered to ${esc(getProject(projFilter)?.name || 'Project')}` : ''}${canEditBudget ? ` • Record month-end budgeted hours directly in the matrix` : ''}</div>
+          <div class="field-hint">${esc(weekInfo.label)}${projFilter ? ` • Filtered to ${esc(getProject(projFilter)?.name || 'Project')}` : ''}${canEditBudget ? ` • Actual and budgeted hours are tracked separately` : ''}</div>
         </div>
         <div id="ttWeekHeaderSummary" style="font-size:0.82rem;color:var(--text-muted);">
-          Week Total: <strong style="color:var(--text);">${formatDuration(grandDisplaySec)} (${(grandDisplaySec / 3600).toFixed(2)}h)</strong>
-          ${grandBudSec > 0 ? `<span class="badge b-budgeted" style="margin-left:6px;">🔮 ${(grandBudSec / 3600).toFixed(2)}h budgeted</span>` : ''}
+          ${headerSummaryHtml}
         </div>
       </div>
 
@@ -8987,7 +8974,6 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
             </thead>
             <tbody>
               ${rows.map((r, rIdx) => {
-                const rowDispSec = budgetOnlyMode ? r.budSec : (canEditBudget ? (r.actSec + r.budSec) : r.filteredSec);
                 const canRemoveEmpty = canEditBudget && r.isPinned && r.actSec === 0 && r.budSec === 0 && r.key !== '__unknown__';
                 return `
                   <tr data-tt-row-proj="${esc(r.key)}" data-tt-row-idx="${rIdx}">
@@ -9008,18 +8994,23 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
                         return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}" title="${esc(tip)}">${sec !== 0 ? `<span>${(sec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
                       }
                       if (isWeekend || r.key === '__unknown__') {
-                        const totalSec = budgetOnlyMode ? cell.budSec : (cell.actSec + cell.budSec);
-                        return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}">${totalSec !== 0 ? `<span>${(totalSec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.4;">—</span>'}</td>`;
+                        let wkHtml = '<span style="color:var(--text-muted);opacity:0.4;">—</span>';
+                        if (budgetOnlyMode) {
+                          if (cell.budSec > 0) wkHtml = `<span style="color:var(--budgeted);">${(cell.budSec / 3600).toFixed(2)}h</span>`;
+                        } else if (cell.actSec !== 0 || cell.budSec > 0) {
+                          wkHtml = `${cell.actSec !== 0 ? `<div>${(cell.actSec / 3600).toFixed(2)}h</div>` : ''}${cell.budSec > 0 ? `<div class="tt-cell-sub" style="color:var(--budgeted);">🔮 ${(cell.budSec / 3600).toFixed(2)}h</div>` : ''}`;
+                        }
+                        return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}">${wkHtml}</td>`;
                       }
                       const actSec = cell.actSec;
                       const budSec = cell.budSec;
                       const budHrs = budSec / 3600;
                       const budValStr = budSec > 0 ? String(Number(budHrs.toFixed(2))) : '';
-                      const tip = `${r.name} on ${d.dateStr}: Actual/Adj ${(actSec / 3600).toFixed(2)}h, Budgeted ${budHrs.toFixed(2)}h`;
+                      const tip = `${r.name} on ${d.dateStr}: Actual ${(actSec / 3600).toFixed(2)}h | Budgeted ${budHrs.toFixed(2)}h`;
                       return `
                         <td class="${isTod ? 'is-today-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${actSec}" data-tt-bud-sec="${budSec}" title="${esc(tip)}">
                           <div class="tt-matrix-cell-inner ${budSec > 0 ? 'has-bud' : ''}">
-                            ${actSec !== 0 ? `<span class="tt-act-chip" title="Actual/Adj logged: ${formatDuration(actSec)}">${(actSec / 3600).toFixed(2)}h</span><span class="tt-plus-sep">+</span>` : ''}
+                            ${actSec !== 0 ? `<span class="tt-act-chip" title="Actual logged: ${formatDuration(actSec)}">${(actSec / 3600).toFixed(2)}h</span>` : ''}
                             <input type="number"
                               class="tt-bud-input ${budSec > 0 ? 'has-val' : ''}"
                               data-tt-proj="${esc(r.key)}"
@@ -9036,38 +9027,56 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
                         </td>
                       `;
                     }).join('')}
-                    <td class="tt-row-total" id="ttRowTotal_${rIdx}" title="${esc(r.name)}: ${formatDuration(rowDispSec)} (Actual/Adj: ${(r.actSec / 3600).toFixed(2)}h, Budgeted: ${(r.budSec / 3600).toFixed(2)}h)">
-                      <div>${(rowDispSec / 3600).toFixed(2)}h</div>
-                      ${canEditBudget ? formatMatrixSubBreakdown(r.actSec, r.budSec, budgetOnlyMode) : ''}
+                    <td class="tt-row-total" id="ttRowTotal_${rIdx}" title="${esc(r.name)} — Actual: ${(r.actSec / 3600).toFixed(2)}h | Budgeted: ${(r.budSec / 3600).toFixed(2)}h">
+                      ${canEditBudget
+                        ? renderWeeklyRowTotalHtml(r.actSec, r.budSec, budgetOnlyMode)
+                        : `<div>${(r.filteredSec / 3600).toFixed(2)}h</div>`}
                     </td>
                   </tr>
                 `;
               }).join('')}
-              <tr class="tt-total-row">
-                <td>Daily Total</td>
-                ${weekInfo.dates.map((d, dIdx) => {
-                  const isWeekend = dIdx >= 5;
-                  const aSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.actSec) || 0), 0);
-                  const bSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.budSec) || 0), 0);
-                  const fSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.filteredSec) || 0), 0);
-                  const dispSec = budgetOnlyMode ? bSec : (canEditBudget ? (aSec + bSec) : fSec);
-                  const dispHrs = dispSec / 3600;
-                  const colorStyle = canEditBudget && !budgetOnlyMode && dispSec !== 0
-                    ? (Math.abs(dispHrs - 8) < 0.01 ? 'color:var(--success);' : (dispHrs > 8 ? 'color:var(--warning);' : ''))
-                    : (bSec > 0 && budgetOnlyMode ? 'color:var(--budgeted);' : '');
-                  return `
-                    <td class="${d.dateStr === today ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" id="ttDayTotal_${d.dateStr}" title="${d.dateStr}: ${formatDuration(dispSec)}${canEditBudget ? ` (Actual/Adj: ${(aSec / 3600).toFixed(2)}h, Budgeted: ${(bSec / 3600).toFixed(2)}h)` : ''}">
-                      ${(dispSec !== 0 || bSec > 0)
-                        ? `<div style="${colorStyle}">${dispHrs.toFixed(2)}h</div>${canEditBudget ? formatMatrixSubBreakdown(aSec, bSec, budgetOnlyMode) : ''}`
-                        : '<span style="opacity:0.45;">—</span>'}
-                    </td>
-                  `;
-                }).join('')}
-                <td class="tt-row-total" id="ttGrandTotal" title="Week Grand Total: ${formatDuration(grandDisplaySec)}">
-                  <div>${(grandDisplaySec / 3600).toFixed(2)}h</div>
-                  ${canEditBudget ? formatMatrixSubBreakdown(grandActSec, grandBudSec, budgetOnlyMode) : ''}
-                </td>
-              </tr>
+
+              ${!budgetOnlyMode ? `
+                <tr class="tt-total-row">
+                  <td>${canEditBudget ? 'Daily Total (Actual)' : 'Daily Total'}</td>
+                  ${weekInfo.dates.map((d, dIdx) => {
+                    const isWeekend = dIdx >= 5;
+                    const sec = canEditBudget
+                      ? rows.reduce((s, r) => s + ((r.days[d.dateStr]?.actSec) || 0), 0)
+                      : rows.reduce((s, r) => s + ((r.days[d.dateStr]?.filteredSec) || 0), 0);
+                    const hrs = sec / 3600;
+                    const colorStyle = canEditBudget && sec !== 0
+                      ? (Math.abs(hrs - 8) < 0.01 ? 'color:var(--success);' : (hrs > 8 ? 'color:var(--warning);' : ''))
+                      : '';
+                    return `
+                      <td class="${d.dateStr === today ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" id="ttDayActTotal_${d.dateStr}" title="${d.dateStr} Actual: ${formatDuration(sec)}">
+                        ${sec !== 0 ? `<span style="${colorStyle}">${hrs.toFixed(2)}h</span>` : '<span style="opacity:0.45;">—</span>'}
+                      </td>
+                    `;
+                  }).join('')}
+                  <td class="tt-row-total" id="ttGrandActTotal" title="Week Actual Total: ${formatDuration(canEditBudget ? grandActSec : grandFilteredSec)}">
+                    ${((canEditBudget ? grandActSec : grandFilteredSec) / 3600).toFixed(2)}h
+                  </td>
+                </tr>
+              ` : ''}
+
+              ${canEditBudget ? `
+                <tr class="tt-total-row tt-total-row-budgeted" id="ttBudgetTotalRow" style="${(budgetOnlyMode || grandBudSec > 0) ? '' : 'display:none;'}">
+                  <td>🔮 Daily Total (Budgeted)</td>
+                  ${weekInfo.dates.map((d, dIdx) => {
+                    const isWeekend = dIdx >= 5;
+                    const bSec = rows.reduce((s, r) => s + ((r.days[d.dateStr]?.budSec) || 0), 0);
+                    return `
+                      <td class="${d.dateStr === today ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" id="ttDayBudTotal_${d.dateStr}" title="${d.dateStr} Budgeted: ${formatDuration(bSec)}">
+                        ${bSec > 0 ? `<span>${(bSec / 3600).toFixed(2)}h</span>` : '<span style="opacity:0.45;">—</span>'}
+                      </td>
+                    `;
+                  }).join('')}
+                  <td class="tt-row-total" id="ttGrandBudTotal" title="Week Budgeted Total: ${formatDuration(grandBudSec)}">
+                    ${(grandBudSec / 3600).toFixed(2)}h
+                  </td>
+                </tr>
+              ` : ''}
             </tbody>
           </table>
         </div>
@@ -9089,60 +9098,6 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
           </div>
         </div>
       ` : ''}
-    </div>
-  `;
-}
-
-function renderUnreconciledBudgetsBanner(weekInfo = null, projFilter = '', typeFilter = '') {
-  if (typeFilter && typeFilter !== 'budgeted') return '';
-  const today = todayStr();
-  const unreconciled = state.timeEntries
-    .filter(e => {
-      if (getTimeEntryType(e) !== 'budgeted' || e.reconciled) return false;
-      if (projFilter && e.projectId !== projFilter) return false;
-      if (weekInfo) {
-        const effDate = getEffectiveTimeEntryDate(e.date);
-        if (effDate < weekInfo.start || effDate > weekInfo.end) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-  if (unreconciled.length === 0) return '';
-
-  const pastOrToday = unreconciled.filter(e => getEffectiveTimeEntryDate(e.date) <= today);
-
-  return `
-    <div class="reconcile-banner">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <div>
-          <strong style="font-size:0.9rem;color:var(--budgeted);">🔮 Month-End Budgeted Timesheet Entries (${unreconciled.length} awaiting variance check)</strong>
-          <div class="field-hint" style="margin-top:2px;">
-            ${pastOrToday.length > 0
-              ? `At the start of the new month (or once the budgeted day has passed), reconcile actual hours worked so any variance is logged as an adjustment next month without altering last month's submitted report.`
-              : `Scheduled for upcoming month-end days. Once completed, click Reconcile to record any variance adjustment in next month.`}
-          </div>
-        </div>
-      </div>
-      ${unreconciled.map(e => {
-        const proj = getProject(e.projectId);
-        const task = getTask(e.taskId);
-        const sub = (task && e.subtaskId) ? (task.subtasks || []).find(s => s.id === e.subtaskId) : null;
-        const hrs = ((e.durationSeconds || 0) / 3600).toFixed(2);
-        return `
-          <div class="reconcile-item-row">
-            <div>
-              <strong>${esc(e.date)}</strong> • <strong>📁 ${esc(proj ? proj.name : 'Project')}</strong>${task ? ` — ${esc(task.title)}${sub ? ` › ${esc(sub.title)}` : ''}` : ''}
-              <span class="badge b-budgeted" style="margin-left:6px;">${hrs}h budgeted</span>
-              ${e.note ? `<span style="color:var(--text-muted);font-size:0.78rem;margin-left:6px;">(${esc(e.note)})</span>` : ''}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-success" onclick="confirmExactBudgetMatch('${e.id}')" title="Confirm you worked the exact budgeted ${hrs}h (0 variance)">✓ Exact (${hrs}h)</button>
-              <button type="button" class="btn btn-xs btn-primary" onclick="openReconcileBudgetModal('${e.id}')" title="Enter actual hours worked and post variance adjustment to next month">⚖️ Adjust Variance</button>
-            </div>
-          </div>
-        `;
-      }).join('')}
     </div>
   `;
 }
@@ -9227,8 +9182,6 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFil
   }
 
   return `
-    ${renderUnreconciledBudgetsBanner(weekInfo, projFilter, typeFilter)}
-
     <div class="card">
       <div class="card-header">
         <div class="card-title">Logged Time Entries (${entries.length})</div>
@@ -9307,11 +9260,11 @@ function renderTimeTracker(el) {
         </div>
 
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select style="width:auto;min-width:140px;padding:6px 9px;font-size:0.82rem;" onchange="state.ui.timeEntryType=this.value;render()" title="Filter by Actual vs Budgeted vs Adjustments">
+          <select style="width:auto;min-width:140px;padding:6px 9px;font-size:0.82rem;" onchange="state.ui.timeEntryType=this.value;render()" title="Filter by Actual vs Budgeted">
             <option value="" ${!typeFilter ? 'selected' : ''}>All Types</option>
             <option value="actual" ${typeFilter === 'actual' ? 'selected' : ''}>⏱️ Actual Only</option>
             <option value="budgeted" ${typeFilter === 'budgeted' ? 'selected' : ''}>🔮 Budgeted Only</option>
-            <option value="adjustment" ${typeFilter === 'adjustment' ? 'selected' : ''}>⚖️ Variance Adj Only</option>
+            ${state.timeEntries.some(e => getTimeEntryType(e) === 'adjustment') ? `<option value="adjustment" ${typeFilter === 'adjustment' ? 'selected' : ''}>⚖️ Variance Adj Only</option>` : ''}
           </select>
           <select style="width:auto;min-width:160px;max-width:230px;padding:6px 9px;font-size:0.82rem;" onchange="state.ui.timeProjectId=this.value;render()" title="Filter time entries by Project">
             <option value="">All Projects</option>
@@ -9500,7 +9453,6 @@ function saveTimeEntryForm(ev, entryId) {
   } else {
     state.timeEntries.unshift({
       id: uid('time'),
-      ...(entryType === 'budgeted' ? { reconciled: false } : {}),
       ...payload
     });
     showToast(entryType === 'budgeted' ? '🔮 Budgeted entry added' : 'Time entry added');
@@ -9516,128 +9468,6 @@ function deleteTimeEntry(id) {
   saveState();
   render();
   showToast('Time entry deleted');
-}
-
-// Reconcile Variance at Start of Next Month
-function confirmExactBudgetMatch(entryId) {
-  const entry = state.timeEntries.find(x => x.id === entryId);
-  if (!entry) return;
-  entry.reconciled = true;
-  entry.reconciledActualSeconds = entry.durationSeconds;
-  entry.reconciledDate = todayStr();
-  saveState();
-  render();
-  showToast('✓ Confirmed exact budgeted hours (0 variance)');
-}
-
-function openReconcileBudgetModal(entryId) {
-  const entry = state.timeEntries.find(x => x.id === entryId);
-  if (!entry) return;
-  const proj = getProject(entry.projectId);
-  const task = getTask(entry.taskId);
-  const sub = (task && entry.subtaskId) ? (task.subtasks || []).find(s => s.id === entry.subtaskId) : null;
-  const budSec = Math.abs(entry.durationSeconds || 0);
-  const budH = Math.floor(budSec / 3600);
-  const budM = Math.round((budSec % 3600) / 60);
-  const nextMonthWorkday = getFirstWorkingDayOfNextMonth(entry.date);
-
-  openModal(`
-    <div class="modal-header">
-      <h3>⚖️ Reconcile Month-End Budget Variance</h3>
-      <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
-    </div>
-    <div style="padding:10px 12px;border-radius:8px;background:var(--budgeted-soft);border:1px solid var(--budgeted);margin-bottom:14px;font-size:0.85rem;">
-      <div><strong>Submitted Budgeted Entry:</strong> ${esc(entry.date)} • <strong>${esc(proj ? proj.name : 'Project')}</strong></div>
-      <div style="margin-top:3px;">${task ? `Task: <strong>${esc(task.title)}${sub ? ` › ${esc(sub.title)}` : ''}</strong> • ` : ''}Budgeted: <strong>${formatDuration(budSec)} (${(budSec / 3600).toFixed(2)}h)</strong></div>
-    </div>
-    <form onsubmit="executeReconcileBudget(event, '${entry.id}')">
-      <div class="form-row-3">
-        <div class="form-group">
-          <label>Actual Hours Worked *</label>
-          <input type="number" id="recActHours" min="0" max="24" value="${budH}" oninput="updateReconcilePreview(${budSec})" required />
-        </div>
-        <div class="form-group">
-          <label>Actual Minutes *</label>
-          <input type="number" id="recActMins" min="0" max="59" value="${budM}" oninput="updateReconcilePreview(${budSec})" required />
-        </div>
-        <div class="form-group">
-          <label>Adjustment Date (Next Month) *</label>
-          <input type="date" id="recAdjDate" value="${esc(nextMonthWorkday)}" required />
-        </div>
-      </div>
-
-      <div id="recVariancePreview" style="padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;font-size:0.86rem;"></div>
-
-      <div class="form-group">
-        <label>Adjustment Note</label>
-        <input type="text" id="recAdjNote" value="" placeholder="Auto-generated variance note (or customize here)" />
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary">✓ Save Variance Adjustment</button>
-      </div>
-    </form>
-  `);
-  updateReconcilePreview(budSec);
-}
-
-function updateReconcilePreview(budSec) {
-  const prev = document.getElementById('recVariancePreview');
-  if (!prev) return;
-  const h = Number(document.getElementById('recActHours')?.value || 0);
-  const m = Number(document.getElementById('recActMins')?.value || 0);
-  const actSec = Math.round(h * 3600 + m * 60);
-  const diffSec = actSec - budSec;
-  const diffHrs = (diffSec / 3600).toFixed(2);
-  if (diffSec === 0) {
-    prev.innerHTML = `<span style="color:var(--success);font-weight:700;">✓ Exact Match (0.00h variance):</span> Marks budgeted entry reconciled with no adjustment needed.`;
-  } else if (diffSec > 0) {
-    prev.innerHTML = `<span style="color:var(--info);font-weight:700;">➕ Under-budgeted by +${formatDuration(diffSec)} (+${diffHrs}h):</span> Logs a <strong>+${diffHrs}h Variance Adjustment</strong> entry on the selected next-month date under the same project.`;
-  } else {
-    prev.innerHTML = `<span style="color:var(--danger);font-weight:700;">➖ Over-budgeted by ${formatDuration(diffSec)} (${diffHrs}h):</span> Logs a <strong>${diffHrs}h Variance Adjustment</strong> entry on the selected next-month date under the same project.`;
-  }
-}
-
-function executeReconcileBudget(e, entryId) {
-  e.preventDefault();
-  const entry = state.timeEntries.find(x => x.id === entryId);
-  if (!entry) return;
-  const budSec = Math.abs(entry.durationSeconds || 0);
-  const h = Number(document.getElementById('recActHours')?.value || 0);
-  const m = Number(document.getElementById('recActMins')?.value || 0);
-  const actSec = Math.round(h * 3600 + m * 60);
-  const diffSec = actSec - budSec;
-  const adjDate = getEffectiveTimeEntryDate(document.getElementById('recAdjDate')?.value || getFirstWorkingDayOfNextMonth(entry.date));
-  const customNote = (document.getElementById('recAdjNote')?.value || '').trim();
-
-  entry.reconciled = true;
-  entry.reconciledActualSeconds = actSec;
-  entry.reconciledDate = adjDate;
-
-  if (diffSec !== 0) {
-    const signStr = diffSec > 0 ? '+' : '';
-    const autoNote = `Variance true-up for ${entry.date} (${(budSec / 3600).toFixed(2)}h budgeted vs ${(actSec / 3600).toFixed(2)}h actual; ${signStr}${(diffSec / 3600).toFixed(2)}h)`;
-    state.timeEntries.unshift({
-      id: uid('time'),
-      projectId: entry.projectId,
-      taskId: entry.taskId,
-      subtaskId: entry.subtaskId || null,
-      entryType: 'adjustment',
-      sourceBudgetId: entry.id,
-      billable: entry.billable,
-      date: adjDate,
-      durationSeconds: diffSec,
-      note: customNote || autoNote
-    });
-    showToast(`⚖️ Logged ${signStr}${(diffSec / 3600).toFixed(2)}h variance adjustment on ${adjDate}`);
-  } else {
-    showToast('✓ Budgeted entry reconciled (0.00h variance)');
-  }
-
-  saveState();
-  closeModal();
-  render();
 }
 
 function openQuickLogActualModal(taskId, subtaskId = null) {
@@ -10175,7 +10005,7 @@ function renderReports(el) {
 function exportReportCSV() {
   const bounds = getReportDateBounds();
   const entries = state.timeEntries.filter(e => e.date >= bounds.start && e.date <= bounds.end);
-  const rows = [['Date', 'Project', 'Task', 'Subtask', 'Entry Type', 'Reconciled', 'Billable', 'Hours', 'Hourly Rate', 'Estimated Earned', 'Note']];
+  const rows = [['Date', 'Project', 'Task', 'Subtask', 'Entry Type', 'Billable', 'Hours', 'Hourly Rate', 'Estimated Earned', 'Note']];
   entries.forEach(e => {
     const p = getProject(e.projectId);
     const t = getTask(e.taskId);
@@ -10190,7 +10020,6 @@ function exportReportCSV() {
       t ? t.title : '',
       sub ? sub.title : '',
       eType === 'budgeted' ? 'Budgeted' : (eType === 'adjustment' ? 'Variance Adjustment' : 'Actual'),
-      eType === 'budgeted' ? (e.reconciled ? 'Yes' : 'Pending') : 'N/A',
       e.billable ? 'Yes' : 'No',
       hrs.toFixed(2),
       rate.toFixed(2),
@@ -12472,7 +12301,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.62';
+const CADENCE_VERSION = 'v1.63';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
