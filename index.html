@@ -2598,7 +2598,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.65</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.66</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -2635,7 +2635,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.65 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.66 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3797,7 +3797,6 @@ function renderToday(el) {
                 <th>Status</th>
                 <th>Planned</th>
                 <th>Actual</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -3818,9 +3817,6 @@ function renderToday(el) {
                     <td><span class="badge ${statusBadgeClass(item.status)}">${esc(item.status)}</span></td>
                     <td>${item.estHours.toFixed(2)}h</td>
                     <td>${item.actualHours.toFixed(2)}h</td>
-                    <td onclick="event.stopPropagation()">
-                      <button class="btn btn-xs btn-success" onclick="openQuickLogActualModal('${item.taskId}', ${item.subtaskId ? `'${item.subtaskId}'` : 'null'})" title="Mark planned time as actual (with option to adjust if it ran shorter or longer)">✓ Log Actual</button>
-                    </td>
                   </tr>
                 `;
               }).join('')}
@@ -12363,7 +12359,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.65';
+const CADENCE_VERSION = 'v1.66';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
