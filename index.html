@@ -2969,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.76</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.77</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.76 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.77 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -4366,30 +4366,52 @@ function renderToday(el) {
   const inProgress = focus.inProgress;
 
   // Planned and Due Today items (both tasks and subtasks, deduplicated)
+  // Calendar items (Imported Calendar Events / .ics items) are hidden once ticked as attended/completed;
+  // regular tasks, regular subtasks, and task-linked calendar sessions remain visible.
   const plannedItems = [];
+  let totalPlannedHrs = 0;
+  let hiddenAttendedCalendarCount = 0;
+
   state.tasks.forEach(t => {
+    const isCalContainer = isCalendarContainerTask(t);
     const isPlannedToday = t.plannedDate === today;
     const isDueToday = t.dueDate === today;
-    if (isPlannedToday || isDueToday) {
-      plannedItems.push({
-        type: 'Task',
-        taskId: t.id,
-        subtaskId: null,
-        title: t.title,
-        assignee: (t.assignee || '').trim(),
-        project: getProject(t.projectId)?.name || 'No Project',
-        startTime: (isPlannedToday && t.plannedStartTime) ? t.plannedStartTime : '—',
-        estHours: Number(t.estimatedHours || 0),
-        actualHours: getActualSecondsForTask(t.id, false) / 3600,
-        status: t.status,
-        isPlannedToday,
-        isDueToday
-      });
+    if (!isCalContainer && (isPlannedToday || isDueToday)) {
+      const estHrs = Number(t.estimatedHours || 0);
+      if (isPlannedToday) totalPlannedHrs += estHrs;
+      const isLegacyCalItem = Boolean(t.icsUid);
+      const isLegacyCalAttended = isLegacyCalItem && Boolean(t.status === 'Done' || getLoggedEntryForCalendarItem(t.id, null, today));
+      if (isLegacyCalAttended) {
+        hiddenAttendedCalendarCount++;
+      } else {
+        plannedItems.push({
+          type: 'Task',
+          taskId: t.id,
+          subtaskId: null,
+          title: t.title,
+          assignee: (t.assignee || '').trim(),
+          project: getProject(t.projectId)?.name || 'No Project',
+          startTime: (isPlannedToday && t.plannedStartTime) ? t.plannedStartTime : '—',
+          estHours: estHrs,
+          actualHours: getActualSecondsForTask(t.id, false) / 3600,
+          status: t.status,
+          isPlannedToday,
+          isDueToday
+        });
+      }
     }
     (t.subtasks || []).forEach(sub => {
       const subPlannedToday = sub.plannedDate === today;
       const subDueToday = sub.dueDate === today;
       if (subPlannedToday || subDueToday) {
+        const subEstHrs = Number(sub.estimatedHours || 0);
+        if (subPlannedToday) totalPlannedHrs += subEstHrs;
+        const isCalendarItem = Boolean(isCalContainer || sub.icsUid);
+        const isCalendarAttended = isCalendarItem && Boolean(sub.status === 'Done' || getLoggedEntryForCalendarItem(t.id, sub.id, today));
+        if (isCalendarAttended) {
+          hiddenAttendedCalendarCount++;
+          return;
+        }
         plannedItems.push({
           type: 'Subtask',
           taskId: t.id,
@@ -4398,7 +4420,7 @@ function renderToday(el) {
           assignee: (sub.assignee || '').trim(),
           project: getProject(t.projectId)?.name || 'No Project',
           startTime: (subPlannedToday && sub.plannedStartTime) ? sub.plannedStartTime : '—',
-          estHours: Number(sub.estimatedHours || 0),
+          estHours: subEstHrs,
           actualHours: getActualSecondsForSubtask(t.id, sub.id) / 3600,
           status: sub.status,
           isPlannedToday: subPlannedToday,
@@ -4412,6 +4434,8 @@ function renderToday(el) {
     const t = getTask(ev.linkedTaskId);
     if (!t) return;
     const logged = getLoggedEntryForCalendarSession(ev.id, t.id, today);
+    const evEstHrs = Number(ev.estimatedHours || 0);
+    totalPlannedHrs += evEstHrs;
     plannedItems.push({
       type: 'Task',
       taskId: t.id,
@@ -4421,7 +4445,7 @@ function renderToday(el) {
       assignee: (t.assignee || '').trim(),
       project: getProject(t.projectId)?.name || 'No Project',
       startTime: ev.startTime || '—',
-      estHours: Number(ev.estimatedHours || 0),
+      estHours: evEstHrs,
       actualHours: logged ? ((logged.durationSeconds || 0) / 3600) : 0,
       status: ev.status === 'Done' || logged ? 'Done' : t.status,
       isPlannedToday: true,
@@ -4436,8 +4460,6 @@ function renderToday(el) {
     if (aTime !== bTime) return aTime.localeCompare(bTime);
     return (a.title || '').localeCompare(b.title || '');
   });
-
-  const totalPlannedHrs = plannedItems.filter(i => i.isPlannedToday).reduce((s, i) => s + i.estHours, 0);
   const totalActualTodaySec = state.timeEntries
     .filter(e => e.date === today && getTimeEntryType(e) !== 'budgeted')
     .reduce((s, e) => s + (e.durationSeconds || 0), 0) +
@@ -4475,7 +4497,7 @@ function renderToday(el) {
       <div class="card-header">
         <div>
           <div class="card-title">📅 Planned for Today (Tasks & Subtasks)</div>
-          <div class="field-hint">Shows tasks and subtasks planned for today or due today (${today}), comparing estimated hours against actual tracked time.</div>
+          <div class="field-hint">Shows tasks and subtasks planned for today or due today (${today}), comparing estimated hours against actual tracked time.${hiddenAttendedCalendarCount > 0 ? ` (${hiddenAttendedCalendarCount} attended calendar item${hiddenAttendedCalendarCount === 1 ? '' : 's'} hidden)` : ''}</div>
         </div>
       </div>
       ${plannedItems.length === 0 ? `<div class="empty-state">Nothing planned or due today yet. Edit any task or subtask to set a Planned Date or Due Date.</div>` : `
@@ -15828,7 +15850,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.76';
+const CADENCE_VERSION = 'v1.77';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
