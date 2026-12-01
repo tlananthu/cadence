@@ -2969,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.74</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.75</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.74 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.75 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3431,6 +3431,7 @@ async function loadState() {
       state.defaultTaskFilter = idbData.defaultTaskFilter || null;
       state.activeTimer = idbData.activeTimer || null;
       ensureAllProjectsHaveCalendarEventsTask();
+      if (reconcileCalendarContainerEventsToTasks() > 0) saveState();
       applyDefaultTaskFilterOnLoad();
 
       // Automatic v1 -> v2 migration: move legacy embedded notes out of appState['main'] into dedicated IDB stores
@@ -3461,6 +3462,7 @@ async function loadState() {
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
       state.activeTimer = parsed.activeTimer || null;
       ensureAllProjectsHaveCalendarEventsTask();
+      if (reconcileCalendarContainerEventsToTasks() > 0) saveState();
       applyDefaultTaskFilterOnLoad();
       if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
         await migrateLegacyNotesToV2Stores(parsed.notes);
@@ -4261,6 +4263,7 @@ function importBackup(event) {
       state.activeTimer = null;
       state.ui.taskFilters.defaultApplied = false;
       ensureAllProjectsHaveCalendarEventsTask();
+      if (reconcileCalendarContainerEventsToTasks() > 0) saveState();
       applyDefaultTaskFilterOnLoad();
       saveState();
 
@@ -4404,6 +4407,29 @@ function renderToday(el) {
       }
     });
   });
+  (state.calendarEvents || []).forEach(ev => {
+    if (ev.date !== today || !ev.linkedTaskId) return;
+    const t = getTask(ev.linkedTaskId);
+    if (!t) return;
+    const logged = getLoggedEntryForCalendarSession(ev.id, t.id, today);
+    plannedItems.push({
+      type: 'Task',
+      taskId: t.id,
+      subtaskId: null,
+      calendarEventId: ev.id,
+      title: t.title,
+      assignee: (t.assignee || '').trim(),
+      project: getProject(t.projectId)?.name || 'No Project',
+      startTime: ev.startTime || '—',
+      estHours: Number(ev.estimatedHours || 0),
+      actualHours: logged ? ((logged.durationSeconds || 0) / 3600) : 0,
+      status: ev.status === 'Done' || logged ? 'Done' : t.status,
+      isPlannedToday: true,
+      isDueToday: t.dueDate === today,
+      isCalendarTaskSession: true
+    });
+  });
+
   plannedItems.sort((a, b) => {
     const aTime = a.startTime && a.startTime !== '—' ? a.startTime : '99:99';
     const bTime = b.startTime && b.startTime !== '—' ? b.startTime : '99:99';
@@ -4852,6 +4878,7 @@ function deleteProject(id) {
   }
   state.projects = state.projects.filter(p => p.id !== id);
   state.tasks = state.tasks.filter(t => t.projectId !== id);
+  state.calendarEvents = (state.calendarEvents || []).filter(ev => ev.projectId !== id && !taskIds.has(ev.linkedTaskId));
   state.timeEntries = state.timeEntries.filter(e => e.projectId !== id && !taskIds.has(e.taskId));
   saveState();
   render();
@@ -6813,6 +6840,14 @@ function saveTaskForm(e, taskId) {
     }
 
     if (payload.assignee) ensureAssigneeRecord(payload.assignee);
+    const savedTaskId = existingTask ? existingTask.id : state.tasks[0]?.id;
+    const savedProjId = projectId;
+    if (savedTaskId && savedProjId && typeof reconcileCalendarContainerEventsToTasks === 'function') {
+      const migratedCnt = reconcileCalendarContainerEventsToTasks(savedProjId);
+      if (migratedCnt > 0) {
+        showToast(`Task saved • linked ${migratedCnt} calendar event${migratedCnt === 1 ? '' : 's'} to task`);
+      }
+    }
     tempTaskSubtaskRows = [];
     saveState();
     closeModal();
@@ -6834,6 +6869,7 @@ function deleteTask(taskId) {
     updateTimerUI();
   }
   state.tasks = state.tasks.filter(t => t.id !== taskId);
+  state.calendarEvents = (state.calendarEvents || []).filter(ev => ev.linkedTaskId !== taskId);
   state.timeEntries = state.timeEntries.filter(e => e.taskId !== taskId);
   saveState();
   render();
@@ -12005,15 +12041,33 @@ function collectCalendarItemsForDate(dateStr) {
         entryId: e.id,
         taskId: e.taskId || null,
         subtaskId: e.subtaskId || null,
+        calendarEventId: e.calendarEventId || null,
         title: `${formatDuration(e.durationSeconds)} • ${t ? t.title : (p ? p.name : 'Logged time')}`,
         time: ''
       });
     }
   });
 
-  // Imported ICS events
+  // Imported ICS events & Task-linked calendar work sessions
   (state.calendarEvents || []).forEach(ev => {
-    if (ev.date === dateStr) {
+    if (ev.date !== dateStr) return;
+    const linkedTask = ev.linkedTaskId ? getTask(ev.linkedTaskId) : null;
+    if (linkedTask) {
+      items.push({
+        kind: 'cal-task-session',
+        eventId: ev.id,
+        taskId: linkedTask.id,
+        subtaskId: null,
+        title: linkedTask.title,
+        calendarTitle: ev.title,
+        time: ev.startTime || '',
+        endTime: ev.endTime || '',
+        estHours: Number(ev.estimatedHours || 0),
+        status: ev.status || 'To do',
+        matchedMode: ev.matchedMode || 'exact',
+        description: ev.description || ''
+      });
+    } else {
       items.push({
         kind: 'ics-event',
         eventId: ev.id,
@@ -12477,6 +12531,19 @@ function renderCalPill(item) {
   if (item.kind === 'time-entry') {
     return `<div class="cal-pill pill-time" onclick="openTimeEntryModal('${item.entryId}')" title="Logged time entry — Click to edit">⏱ ${esc(item.title)}</div>`;
   }
+  if (item.kind === 'cal-task-session') {
+    const tLbl = item.time ? `${item.time} ` : '';
+    const dur = item.estHours ? ` (${item.estHours}h)` : '';
+    const isAttended = item.status === 'Done';
+    const doneStyle = isAttended ? 'text-decoration:line-through;opacity:0.82;' : '';
+    const pillCls = isAttended ? 'pill-time' : 'pill-planned';
+    const icon = isAttended ? '✓' : '🔗';
+    const tip = `Task Session: ${item.title}${dur}\nCalendar Event: ${item.calendarTitle || item.title}\nTime logs directly to this task — Drag to reschedule or click to open task`;
+    return `<div class="cal-pill ${pillCls}" style="${doneStyle}" draggable="true"
+      ondragstart="calDragStart(event, { source: 'cal', kind: 'cal-task-session', eventId: '${item.eventId}', taskId: '${item.taskId}', subtaskId: null })"
+      onclick="openTaskModal('${item.taskId}')"
+      title="${esc(tip)}">${icon} ${esc(tLbl + item.title + dur)}</div>`;
+  }
   if (item.kind === 'ics-event') {
     const tLbl = item.time ? `${item.time} ` : '';
     return `<div class="cal-pill pill-ics" onclick="openIcsEventModal('${item.eventId}')" title="Imported calendar event">📆 ${esc(tLbl + item.title)}</div>`;
@@ -12556,8 +12623,10 @@ function renderCalendarWeek(cur) {
   weekDates.forEach(wd => {
     const dayAll = collectCalendarItemsForDate(wd.str);
     const weekTimedKeys = new Set(dayAll.filter(it => it.time && it.taskId).map(it => `${it.taskId}::${it.subtaskId || ''}`));
+    const weekTimedEventIds = new Set(dayAll.filter(it => it.time && it.eventId).map(it => it.eventId));
     const items = dayAll.filter(it => {
       if (it.time) return false;
+      if (it.kind === 'time-entry' && it.calendarEventId && weekTimedEventIds.has(it.calendarEventId)) return false;
       if (it.kind === 'time-entry' && it.taskId && weekTimedKeys.has(`${it.taskId}::${it.subtaskId || ''}`)) return false;
       return true;
     });
@@ -12594,12 +12663,89 @@ function renderCalendarWeek(cur) {
 }
 
 function getLoggedEntryForCalendarItem(taskId, subtaskId, dateStr) {
+  const effDate = getEffectiveTimeEntryDate(dateStr);
   return state.timeEntries.find(e =>
     getTimeEntryType(e) !== 'budgeted' &&
+    !e.calendarEventId &&
     e.taskId === taskId &&
     (e.subtaskId || null) === (subtaskId || null) &&
-    e.date === dateStr
+    (e.date === dateStr || e.date === effDate)
   ) || null;
+}
+
+function getLoggedEntryForCalendarSession(eventId, taskId, dateStr) {
+  if (!eventId) return null;
+  const effDate = getEffectiveTimeEntryDate(dateStr);
+  return state.timeEntries.find(e =>
+    getTimeEntryType(e) !== 'budgeted' &&
+    e.calendarEventId === eventId
+  ) || state.timeEntries.find(e =>
+    getTimeEntryType(e) !== 'budgeted' &&
+    !e.calendarEventId &&
+    e.taskId === taskId &&
+    !e.subtaskId &&
+    (e.date === dateStr || e.date === effDate) &&
+    /^Calendar session:/i.test(e.note || '')
+  ) || null;
+}
+
+function getCalendarSessionEffectiveHours(eventId, dateStr) {
+  const ev = (state.calendarEvents || []).find(x => x.id === eventId);
+  if (!ev) return 0.5;
+  const logged = getLoggedEntryForCalendarSession(ev.id, ev.linkedTaskId, dateStr);
+  if (logged) {
+    return Math.max(0.25, Math.round((logged.durationSeconds / 3600) * 4) / 4);
+  }
+  const draft = ev.actualDraftHours ? Number(ev.actualDraftHours) : 0;
+  const base = draft > 0 ? draft : (Number(ev.estimatedHours || 0) > 0 ? Number(ev.estimatedHours) : 0.5);
+  return Math.max(0.25, Math.round(base * 4) / 4);
+}
+
+function toggleCalendarSessionActualCheck(eventId, dateStr, checked) {
+  const ev = (state.calendarEvents || []).find(x => x.id === eventId);
+  if (!ev || !ev.linkedTaskId) return;
+  const task = getTask(ev.linkedTaskId);
+  if (!task) return;
+  const existing = getLoggedEntryForCalendarSession(ev.id, task.id, dateStr);
+
+  if (checked) {
+    const hrs = Math.max(0.25, Math.round((Number(ev.actualDraftHours || ev.estimatedHours || 0.5)) * 4) / 4);
+    const secs = Math.round(hrs * 3600);
+    if (existing) {
+      existing.durationSeconds = secs;
+      existing.projectId = task.projectId;
+      existing.taskId = task.id;
+      existing.subtaskId = null;
+      existing.calendarEventId = ev.id;
+    } else {
+      const effDate = getEffectiveTimeEntryDate(dateStr);
+      const baseNote = `Calendar session: ${ev.title}`;
+      state.timeEntries.unshift({
+        id: uid('time'),
+        projectId: task.projectId,
+        taskId: task.id,
+        subtaskId: null,
+        calendarEventId: ev.id,
+        category: task.category || 'Administrative',
+        billable: isTaskBillable(task),
+        date: effDate,
+        durationSeconds: secs,
+        note: effDate !== dateStr ? `${baseNote} [Weekend time counted toward ${effDate}]` : baseNote
+      });
+    }
+    ev.status = 'Done';
+    saveState();
+    render();
+    showToast(`Logged ${hrs}h to task "${task.title}"`);
+  } else {
+    if (existing) {
+      state.timeEntries = state.timeEntries.filter(e => e.id !== existing.id);
+    }
+    ev.status = 'To do';
+    saveState();
+    render();
+    showToast(`Removed ${task.title} calendar time entry`);
+  }
 }
 
 function getCalendarItemEffectiveHours(item, dateStr) {
@@ -12679,18 +12825,26 @@ function toggleCalendarItemActualCheck(taskId, subtaskId, dateStr, checked) {
 
 let activeResizeState = null;
 
-function startCalendarBlockResize(event, taskId, subtaskId, dateStr, startMins, hourPx) {
+function startCalendarBlockResize(event, taskId, subtaskId, dateStr, startMins, hourPx, calendarEventId = null) {
   event.preventDefault();
   event.stopPropagation();
   const blockEl = event.target.closest('.cal-day-block');
   if (!blockEl) return;
 
-  const t = getTask(taskId);
-  const sub = (t && subtaskId) ? (t.subtasks || []).find(s => s.id === subtaskId) : null;
-  const target = sub || t;
-  if (!target) return;
+  let target = null;
+  let logged = null;
+  if (calendarEventId) {
+    target = (state.calendarEvents || []).find(x => x.id === calendarEventId) || null;
+    if (!target) return;
+    logged = getLoggedEntryForCalendarSession(target.id, target.linkedTaskId, dateStr);
+  } else {
+    const t = getTask(taskId);
+    const sub = (t && subtaskId) ? (t.subtasks || []).find(s => s.id === subtaskId) : null;
+    target = sub || t;
+    if (!target) return;
+    logged = getLoggedEntryForCalendarItem(taskId, subtaskId, dateStr);
+  }
 
-  const logged = getLoggedEntryForCalendarItem(taskId, subtaskId, dateStr);
   const initialHours = logged
     ? Math.max(0.25, Math.round((logged.durationSeconds / 3600) * 4) / 4)
     : Math.max(0.25, Math.round((Number(target.actualDraftHours || target.estimatedHours || 0.5)) * 4) / 4);
@@ -12699,6 +12853,7 @@ function startCalendarBlockResize(event, taskId, subtaskId, dateStr, startMins, 
     blockEl,
     taskId,
     subtaskId: subtaskId || null,
+    calendarEventId: calendarEventId || null,
     dateStr,
     startMins,
     hourPx,
@@ -12737,21 +12892,27 @@ function onCalendarBlockResizeEnd() {
   document.removeEventListener('mouseup', onCalendarBlockResizeEnd);
   if (!activeResizeState) return;
 
-  const { taskId, subtaskId, dateStr, currentHours, initialHours } = activeResizeState;
+  const { taskId, subtaskId, calendarEventId, dateStr, currentHours, initialHours } = activeResizeState;
   activeResizeState = null;
 
   if (currentHours === initialHours) return;
 
-  const t = getTask(taskId);
-  if (!t) return;
-  const sub = subtaskId ? (t.subtasks || []).find(s => s.id === subtaskId) : null;
-  const target = sub || t;
-
-  // Save resized actual duration
-  target.actualDraftHours = currentHours;
-
-  // If already logged in Time Tracker for this date, update the logged entry immediately
-  const logged = getLoggedEntryForCalendarItem(taskId, subtaskId, dateStr);
+  let target = null;
+  let logged = null;
+  if (calendarEventId) {
+    target = (state.calendarEvents || []).find(x => x.id === calendarEventId) || null;
+    if (!target) return;
+    target.actualDraftHours = currentHours;
+    logged = getLoggedEntryForCalendarSession(target.id, target.linkedTaskId, dateStr);
+  } else {
+    const t = getTask(taskId);
+    if (!t) return;
+    const sub = subtaskId ? (t.subtasks || []).find(s => s.id === subtaskId) : null;
+    target = sub || t;
+    // Save resized actual duration
+    target.actualDraftHours = currentHours;
+    logged = getLoggedEntryForCalendarItem(taskId, subtaskId, dateStr);
+  }
   if (logged) {
     logged.durationSeconds = Math.round(currentHours * 3600);
     saveState();
@@ -12844,9 +13005,11 @@ function renderCalendarDay(cur) {
   const allItems = collectCalendarItemsForDate(dStr);
   const timed = allItems.filter(it => it.time && it.kind !== 'time-entry');
   const timedKeys = new Set(timed.filter(it => it.taskId).map(it => `${it.taskId}::${it.subtaskId || ''}`));
+  const timedEventIds = new Set(timed.filter(it => it.eventId).map(it => it.eventId));
   const untimed = allItems.filter(it => {
     if (it.time) return false;
-    // Avoid duplicating a time-entry in All-day if its task/subtask is already shown on the timeline
+    // Avoid duplicating a time-entry in All-day if its task/subtask or calendar session is already shown on the timeline
+    if (it.kind === 'time-entry' && it.calendarEventId && timedEventIds.has(it.calendarEventId)) return false;
     if (it.kind === 'time-entry' && it.taskId && timedKeys.has(`${it.taskId}::${it.subtaskId || ''}`)) return false;
     return true;
   });
@@ -12854,11 +13017,16 @@ function renderCalendarDay(cur) {
   const blocks = timed.map(it => {
     const [hh, mm] = it.time.split(':').map(Number);
     const startMins = (hh || 0) * 60 + (mm || 0);
-    const effHours = (it.kind === 'planned-task' || it.kind === 'planned-subtask')
-      ? getCalendarItemEffectiveHours(it, dStr)
-      : Math.max(0.25, Number(it.estHours || 1));
+    let effHours = Math.max(0.25, Number(it.estHours || 1));
+    let logged = null;
+    if (it.kind === 'cal-task-session') {
+      effHours = getCalendarSessionEffectiveHours(it.eventId, dStr);
+      logged = getLoggedEntryForCalendarSession(it.eventId, it.taskId, dStr);
+    } else if (it.kind === 'planned-task' || it.kind === 'planned-subtask') {
+      effHours = getCalendarItemEffectiveHours(it, dStr);
+      logged = it.taskId ? getLoggedEntryForCalendarItem(it.taskId, it.subtaskId, dStr) : null;
+    }
     const durMins = Math.round(effHours * 60);
-    const logged = it.taskId ? getLoggedEntryForCalendarItem(it.taskId, it.subtaskId, dStr) : null;
     return {
       ...it,
       startMins,
@@ -12941,21 +13109,35 @@ function renderCalendarDay(cur) {
     const widthPct = 100 / totalLanes;
     const leftPct = blk.lane * widthPct;
     const endStr = formatMinsToTime(blk.endMins);
-    const isTaskLike = blk.kind === 'planned-task' || blk.kind === 'planned-subtask';
-    const cls = blk.logged ? 'blk-logged' : (blk.kind === 'planned-subtask' ? 'blk-subtask' : (blk.kind === 'planned-task' ? 'blk-planned' : 'blk-ics'));
+    const isSession = blk.kind === 'cal-task-session';
+    const isTaskLike = blk.kind === 'planned-task' || blk.kind === 'planned-subtask' || isSession;
+    const cls = blk.logged ? 'blk-logged' : (blk.kind === 'planned-subtask' ? 'blk-subtask' : ((blk.kind === 'planned-task' || isSession) ? 'blk-planned' : 'blk-ics'));
     const subArg = blk.subtaskId ? `'${blk.subtaskId}'` : 'null';
+    const calEvArg = isSession ? `'${blk.eventId}'` : 'null';
     const clickAction = blk.kind === 'planned-subtask'
       ? `openSubtaskModal('${blk.taskId}','${blk.subtaskId}')`
-      : (blk.kind === 'planned-task' ? `openTaskModal('${blk.taskId}')` : `openIcsEventModal('${blk.eventId}')`);
+      : ((blk.kind === 'planned-task' || isSession) ? `openTaskModal('${blk.taskId}')` : `openIcsEventModal('${blk.eventId}')`);
 
     const dragAttr = isTaskLike
-      ? `draggable="true" ondragstart="calDragStart(event, { source: 'cal', kind: '${blk.kind}', taskId: '${blk.taskId}', subtaskId: ${subArg} })"`
+      ? (isSession
+        ? `draggable="true" ondragstart="calDragStart(event, { source: 'cal', kind: 'cal-task-session', eventId: '${blk.eventId}', taskId: '${blk.taskId}', subtaskId: null })"`
+        : `draggable="true" ondragstart="calDragStart(event, { source: 'cal', kind: '${blk.kind}', taskId: '${blk.taskId}', subtaskId: ${subArg} })"`)
       : '';
 
     const isAttended = Boolean(blk.logged || blk.status === 'Done');
-    const labelText = blk.kind === 'planned-subtask' ? `↳ ${blk.shortTitle}` : blk.title;
+    const labelText = blk.kind === 'planned-subtask' ? `↳ ${blk.shortTitle}` : (isSession ? `🔗 ${blk.title}` : blk.title);
     const planNote = (blk.estHours && blk.estHours !== blk.effHours) ? ` (Plan ${blk.estHours}h)` : '';
     const statusTag = isAttended ? '✓ Attended' : 'Planned';
+    const checkHandler = isSession
+      ? `toggleCalendarSessionActualCheck('${blk.eventId}', '${dStr}', this.checked)`
+      : `toggleCalendarItemActualCheck('${blk.taskId}', ${subArg}, '${dStr}', this.checked)`;
+    const checkTitle = isSession
+      ? (isAttended ? 'Time logged to task (uncheck to remove time entry)' : 'Tick to log actual time directly to this task')
+      : (isAttended ? 'Attended & completed (uncheck to undo)' : 'Mark as attended & complete (logs actual time)');
+    const blockTitleTip = isSession
+      ? `Task: ${blk.title}\nCalendar Event: ${blk.calendarTitle || blk.title}${blk.matchedMode === 'fuzzy' ? ' (fuzzy matched)' : ''} — Click to open task`
+      : blk.title;
+    const sessionMetaPrefix = isSession ? `Task time • ` : '';
 
     html += `
       <div class="cal-day-block ${isAttended ? 'blk-logged' : cls}" ${dragAttr}
@@ -12963,14 +13145,14 @@ function renderCalendarDay(cur) {
         <div class="cal-day-block-header">
           ${isTaskLike ? `<input type="checkbox" ${isAttended ? 'checked' : ''}
             onclick="event.stopPropagation()"
-            onchange="toggleCalendarItemActualCheck('${blk.taskId}', ${subArg}, '${dStr}', this.checked)"
-            title="${isAttended ? 'Attended & completed (uncheck to undo)' : 'Mark as attended & complete (logs actual time)'}" />` : ''}
-          <span class="cal-day-block-title" style="${isAttended ? 'text-decoration:line-through;opacity:0.85;' : ''}" onclick="${clickAction}" title="${esc(blk.title)}">${esc(labelText)}</span>
+            onchange="${checkHandler}"
+            title="${esc(checkTitle)}" />` : ''}
+          <span class="cal-day-block-title" style="${isAttended ? 'text-decoration:line-through;opacity:0.85;' : ''}" onclick="${clickAction}" title="${esc(blockTitleTip)}">${esc(labelText)}</span>
           <span class="cal-dur-live" style="font-size:0.7rem;font-weight:700;white-space:nowrap;">${blk.time}–${endStr} • ${blk.effHours}h</span>
         </div>
-        ${heightPx >= 36 ? `<div class="cal-day-block-meta">${statusTag}: <strong>${blk.effHours}h</strong>${planNote}</div>` : ''}
+        ${heightPx >= 36 ? `<div class="cal-day-block-meta">${sessionMetaPrefix}${statusTag}: <strong>${blk.effHours}h</strong>${planNote}</div>` : ''}
         ${isTaskLike ? `<div class="cal-resize-handle" title="Drag bottom edge to adjust actual duration in 15-minute intervals"
-          onmousedown="startCalendarBlockResize(event, '${blk.taskId}', ${subArg}, '${dStr}', ${blk.startMins}, ${hourPx})"></div>` : ''}
+          onmousedown="startCalendarBlockResize(event, '${blk.taskId}', ${subArg}, '${dStr}', ${blk.startMins}, ${hourPx}, ${calEvArg})"></div>` : ''}
       </div>
     `;
   });
@@ -13033,6 +13215,21 @@ function calHandleDrop(event, targetDate, targetTime, el) {
 
   const task = getTask(data.taskId);
   if (!task) return;
+
+  // Case 0: Dragging a Task-linked Calendar Session -> reschedule session & its logged time entry date
+  if (data.source === 'cal' && data.kind === 'cal-task-session' && data.eventId) {
+    const ev = (state.calendarEvents || []).find(x => x.id === data.eventId);
+    if (ev) {
+      ev.date = targetDate;
+      if (targetTime) ev.startTime = targetTime;
+      const logged = state.timeEntries.find(e => getTimeEntryType(e) !== 'budgeted' && e.calendarEventId === ev.id);
+      if (logged) logged.date = getEffectiveTimeEntryDate(targetDate);
+      saveState();
+      render();
+      showToast(`Task session moved to ${targetDate}${targetTime ? ' at ' + targetTime : ''}`);
+    }
+    return;
+  }
 
   // Case 1: Dragging an existing Due Date pill -> update dueDate
   if (data.source === 'cal' && data.kind === 'due-task') {
@@ -13227,18 +13424,75 @@ function ensureAllProjectsHaveCalendarEventsTask() {
 }
 
 function extractLeadingLogId(eventTitle) {
-  const m = String(eventTitle || '').trim().match(/^#?(\d{2,6})\s*[:\-–—]/);
+  const clean = String(eventTitle || '').trim().replace(/^[\[\(]+/, '');
+  const m = clean.match(/^#?(\d{2,6})(?:\s*[:\-–—\/|\]\)]|\s+[A-Za-z])/);
   return m ? m[1] : '';
 }
 
 function matchProjectByLogId(logId) {
   const target = String(logId || '').trim().replace(/^#/, '');
   if (!target) return null;
-  return (state.projects || []).find(p =>
+  const byLogIds = (state.projects || []).find(p =>
     !p.archived &&
     Array.isArray(p.logIds) &&
     p.logIds.some(id => String(id).trim().replace(/^#/, '') === target)
+  );
+  if (byLogIds) return byLogIds;
+  // Also match projects whose own name begins with that numeric code (e.g. "3094: Monash")
+  const idRe = new RegExp(`^#?${escapeRegExp(target)}(?:\s*[:\-–—\/]|\s+|$)`, 'i');
+  return (state.projects || []).find(p =>
+    !p.archived &&
+    !p.isCalendarProject &&
+    idRe.test((p.name || '').trim())
   ) || null;
+}
+
+function normalizeTitleForFuzzy(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function compactAlnumForFuzzy(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function tokenizeTitleForFuzzy(str) {
+  const norm = normalizeTitleForFuzzy(str);
+  return norm ? norm.split(' ').filter(Boolean) : [];
+}
+
+function fullLevenshteinDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev; prev = curr; curr = tmp;
+  }
+  return prev[n];
+}
+
+function splitProjectNameParts(proj) {
+  const rawName = (proj?.name || '').trim();
+  const leadingIdMatch = rawName.match(/^#?(\d{2,6})\s*[:\-–—\/|]?\s*(.*)$/);
+  const code = leadingIdMatch ? leadingIdMatch[1] : '';
+  const tail = leadingIdMatch ? (leadingIdMatch[2] || '').trim() : rawName;
+  const logIds = Array.isArray(proj?.logIds)
+    ? proj.logIds.map(id => String(id).trim().replace(/^#/, '')).filter(Boolean)
+    : [];
+  if (code && !logIds.includes(code)) logIds.unshift(code);
+  return { rawName, code, tail, logIds };
 }
 
 function matchProjectByTitlePrefix(eventTitle) {
@@ -13247,23 +13501,412 @@ function matchProjectByTitlePrefix(eventTitle) {
     const byId = matchProjectByLogId(leadingId);
     if (byId) return byId;
   }
-  const normTitle = String(eventTitle || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const cleanedRaw = String(eventTitle || '').trim().replace(/^[\[\(]+/, '');
+  const normTitle = cleanedRaw.replace(/\s+/g, ' ').toLowerCase();
   if (!normTitle) return null;
+
   const candidates = (state.projects || [])
     .filter(p => !p.archived && !p.isCalendarProject && (p.name || '').trim().toLowerCase() !== 'calendar' && (p.name || '').trim().length > 0)
     .sort((a, b) => b.name.trim().length - a.name.trim().length);
 
+  // 1. Exact or punctuation-tolerant prefix match against project name or non-numeric project tail
   for (const p of candidates) {
     const normProj = p.name.trim().replace(/\s+/g, ' ').toLowerCase();
     if (normTitle === normProj) return p;
     if (normTitle.startsWith(normProj)) {
       const nextChar = normTitle.slice(normProj.length, normProj.length + 1);
-      if (/^[\s:\-–—\/|\[\(\.,_]/.test(nextChar)) {
+      if (/^[\s:\-–—\/|\[\]\(\)\.,_]/.test(nextChar)) {
         return p;
       }
     }
+    const { tail } = splitProjectNameParts(p);
+    if (tail && tail.length >= 3) {
+      const normTail = tail.toLowerCase();
+      if (normTitle.startsWith(normTail)) {
+        const nextChar = normTitle.slice(normTail.length, normTail.length + 1);
+        if (/^[\s:\-–—\/|\[\]\(\)\.,_]/.test(nextChar)) {
+          return p;
+        }
+      }
+    }
   }
+
+  // 2. Fuzzy prefix match on the segment before the first clear separator (handles typos in project name)
+  const sepMatch = cleanedRaw.match(/^(.+?)(?:\s+[\-–—|\/]\s+|\]\s*[:\-–—]?\s*|\)\s*[:\-–—]?\s*|:\s+)/);
+  if (sepMatch) {
+    const segNorm = normalizeTitleForFuzzy(sepMatch[1]);
+    if (segNorm.length >= 4) {
+      let bestProj = null;
+      let bestDist = Infinity;
+      for (const p of candidates) {
+        const { rawName, tail } = splitProjectNameParts(p);
+        const variants = [normalizeTitleForFuzzy(rawName), normalizeTitleForFuzzy(tail)].filter(v => v.length >= 4);
+        for (const v of variants) {
+          const maxD = v.length >= 9 ? 2 : 1;
+          const d = boundedLevenshtein(segNorm, v, maxD);
+          if (d <= maxD && d < bestDist) {
+            bestDist = d;
+            bestProj = p;
+          }
+        }
+      }
+      if (bestProj) return bestProj;
+    }
+  }
+
   return null;
+}
+
+function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
+  let rest = String(eventTitle || '').trim();
+  if (!rest || !matchedProj) return '';
+
+  const stripLeadingSep = (s) => s.replace(/^[\]\)\s:\-–—\/|•,]+/, '').trim();
+  const { rawName, tail, logIds } = splitProjectNameParts(matchedProj);
+
+  // Strip optional opening wrapper like "[3094: Monash] ..."
+  if (/^[\[\(]/.test(rest)) {
+    const wrapMatch = rest.match(/^[\[\(]([^\]\)]+)[\]\)]\s*[:\-–—\/|•]?\s*(.+)$/);
+    if (wrapMatch) {
+      const insideNorm = normalizeTitleForFuzzy(wrapMatch[1]);
+      const projNorm = normalizeTitleForFuzzy(rawName);
+      const tailNorm = normalizeTitleForFuzzy(tail);
+      const maxD = Math.max(1, Math.min(2, Math.floor(projNorm.length * 0.2)));
+      if (
+        insideNorm === projNorm ||
+        (tailNorm && insideNorm === tailNorm) ||
+        logIds.includes(insideNorm) ||
+        boundedLevenshtein(insideNorm, projNorm, maxD) <= maxD
+      ) {
+        return stripLeadingSep(wrapMatch[2]);
+      }
+    }
+  }
+
+  // 1. Direct case-insensitive regex strip for exact project name (allowing minor punctuation/space variation)
+  const projTokens = tokenizeTitleForFuzzy(rawName);
+  if (projTokens.length > 0) {
+    const flexPattern = projTokens.map(escapeRegExp).join('[^a-z0-9]+');
+    const flexRe = new RegExp(`^#?${flexPattern}(?:\s*[:\-–—\/|•]+\s*|\s+)`, 'i');
+    const m = rest.match(flexRe);
+    if (m) {
+      return stripLeadingSep(rest.slice(m[0].length));
+    }
+  }
+
+  // 2. Strip leading logId (e.g. "3094:") then optionally strip exact or slightly misspelled project tail (e.g. "Monash -" or "Monsh -")
+  let strippedId = false;
+  for (const id of logIds) {
+    const idRe = new RegExp(`^#?${escapeRegExp(id)}(?:\s*[:\-–—\/|]+\s*|\s+)`, 'i');
+    const m = rest.match(idRe);
+    if (m) {
+      rest = rest.slice(m[0].length).trim();
+      strippedId = true;
+      break;
+    }
+  }
+
+  const tailTokens = tokenizeTitleForFuzzy(tail);
+  if (tailTokens.length > 0) {
+    const tailFlexRe = new RegExp(`^${tailTokens.map(escapeRegExp).join('[^a-z0-9]+')}(?:\s*[:\-–—\/|•]+\s*|\s+)`, 'i');
+    const tm = rest.match(tailFlexRe);
+    if (tm) {
+      return stripLeadingSep(rest.slice(tm[0].length));
+    }
+
+    // Fuzzy strip of project tail before separator (e.g. "Monsh - EXTN-SL14...")
+    const segMatch = rest.match(/^(.+?)\s*[:\-–—\/|•]\s+(.+)$/);
+    if (segMatch) {
+      const segNorm = normalizeTitleForFuzzy(segMatch[1]);
+      const tailNorm = normalizeTitleForFuzzy(tail);
+      const maxD = tailNorm.length >= 8 ? 2 : (tailNorm.length >= 4 ? 1 : 0);
+      if (maxD > 0 && boundedLevenshtein(segNorm, tailNorm, maxD) <= maxD) {
+        return stripLeadingSep(segMatch[2]);
+      }
+    }
+  }
+
+  if (strippedId) {
+    return stripLeadingSep(rest);
+  }
+
+  // 3. Fallback: fuzzy strip full project name before clear separator
+  const fullSep = rest.match(/^(.+?)\s+(?:[\-–—|\/])\s+(.+)$/) || rest.match(/^(.+?):\s+(.+)$/);
+  if (fullSep) {
+    const segNorm = normalizeTitleForFuzzy(fullSep[1]);
+    const projNorm = normalizeTitleForFuzzy(rawName);
+    const maxD = projNorm.length >= 9 ? 2 : (projNorm.length >= 4 ? 1 : 0);
+    if (maxD > 0 && boundedLevenshtein(segNorm, projNorm, maxD) <= maxD) {
+      return stripLeadingSep(fullSep[2]);
+    }
+  }
+
+  return '';
+}
+
+function hasConflictingCodeTokens(candTokens, taskTokens) {
+  const extractCodes = (tokens) => tokens.filter(t => /\d/.test(t));
+  const candCodes = extractCodes(candTokens);
+  const taskCodes = extractCodes(taskTokens);
+  if (candCodes.length === 0 || taskCodes.length === 0) return false;
+
+  const taskCodeSet = new Set(taskCodes);
+  const taskNumByPrefix = new Map();
+  taskCodes.forEach(c => {
+    const m = c.match(/^([a-z]*)(\d+)([a-z]*)$/);
+    if (m) {
+      const key = m[1] || '__num__';
+      if (!taskNumByPrefix.has(key)) taskNumByPrefix.set(key, new Set());
+      taskNumByPrefix.get(key).add(m[2]);
+    }
+  });
+
+  // If both sides share a code prefix (like "sl") with different numbers (e.g. "sl13" vs "sl14"), reject!
+  for (const c of candCodes) {
+    if (taskCodeSet.has(c)) continue;
+    const m = c.match(/^([a-z]*)(\d+)([a-z]*)$/);
+    if (m) {
+      const key = m[1] || '__num__';
+      const nums = taskNumByPrefix.get(key);
+      if (nums && !nums.has(m[2])) return true;
+    }
+  }
+
+  // If neither side shares ANY digit sequence at all, reject!
+  const candNums = new Set(candCodes.map(c => c.replace(/\D+/g, '')).filter(Boolean));
+  const taskNums = new Set(taskCodes.map(c => c.replace(/\D+/g, '')).filter(Boolean));
+  let anyNumOverlap = false;
+  candNums.forEach(n => { if (taskNums.has(n)) anyNumOverlap = true; });
+  return !anyNumOverlap;
+}
+
+function scoreCalendarTaskTitleMatch(candidateText, taskTitle) {
+  const normCand = normalizeTitleForFuzzy(candidateText);
+  const normTask = normalizeTitleForFuzzy(taskTitle);
+  if (!normCand || !normTask) return null;
+
+  const compCand = compactAlnumForFuzzy(candidateText);
+  const compTask = compactAlnumForFuzzy(taskTitle);
+
+  if (normCand === normTask || (compCand.length >= 4 && compCand === compTask)) {
+    return { score: 1.0, mode: 'exact' };
+  }
+
+  const candTokens = tokenizeTitleForFuzzy(candidateText);
+  const taskTokens = tokenizeTitleForFuzzy(taskTitle);
+  if (candTokens.length === 0 || taskTokens.length === 0) return null;
+
+  // Prevent ticket/spec ID mix-ups like SL13 vs SL14
+  if (hasConflictingCodeTokens(candTokens, taskTokens)) return null;
+
+  const maxLen = Math.max(normCand.length, normTask.length);
+  const charDist = fullLevenshteinDistance(normCand, normTask);
+  const charSim = maxLen > 0 ? Math.max(0, 1 - (charDist / maxLen)) : 0;
+
+  const compMax = Math.max(compCand.length, compTask.length);
+  const compSim = compMax > 0 ? Math.max(0, 1 - (fullLevenshteinDistance(compCand, compTask) / compMax)) : 0;
+  const bestCharSim = Math.max(charSim, compSim);
+
+  const tokenBestSim = (tok, pool) => {
+    let best = 0;
+    for (let i = 0; i < pool.length; i++) {
+      const other = pool[i];
+      if (tok === other) return 1.0;
+      // Digit-bearing codes must match digits closely
+      if (/\d/.test(tok) || /\d/.test(other)) {
+        if (tok.replace(/\D+/g, '') !== other.replace(/\D+/g, '')) continue;
+      }
+      const mLen = Math.max(tok.length, other.length);
+      if (tok.length >= 3 && other.length >= 3 && (other.startsWith(tok) || tok.startsWith(other))) {
+        best = Math.max(best, Math.min(tok.length, other.length) / mLen >= 0.6 ? 0.9 : 0.72);
+        continue;
+      }
+      const maxD = mLen >= 8 ? 2 : (mLen >= 4 ? 1 : 0);
+      if (maxD > 0) {
+        const d = boundedLevenshtein(tok, other, maxD);
+        if (d <= maxD) {
+          best = Math.max(best, 1 - (d / mLen));
+        }
+      }
+    }
+    return best;
+  };
+
+  let candHitSum = 0;
+  candTokens.forEach(ct => { candHitSum += tokenBestSim(ct, taskTokens); });
+  let taskHitSum = 0;
+  taskTokens.forEach(tt => { taskHitSum += tokenBestSim(tt, candTokens); });
+
+  const candCov = candHitSum / candTokens.length;
+  const taskCov = taskHitSum / taskTokens.length;
+  const tokenF1 = (candCov + taskCov) > 0 ? (2 * candCov * taskCov) / (candCov + taskCov) : 0;
+
+  // Guard short single-word titles against overly loose fuzzy matches
+  if (candTokens.length === 1 && taskTokens.length === 1) {
+    if (bestCharSim >= 0.80) return { score: bestCharSim, mode: 'fuzzy' };
+    return null;
+  }
+
+  const passes = Boolean(
+    bestCharSim >= 0.78 ||
+    (tokenF1 >= 0.78 && bestCharSim >= 0.64) ||
+    (candTokens.length >= 3 && candCov >= 0.86 && taskCov >= 0.60 && bestCharSim >= 0.56)
+  );
+  if (!passes) return null;
+
+  const composite = (tokenF1 * 0.55) + (bestCharSim * 0.45);
+  return { score: Math.min(0.99, composite), mode: 'fuzzy' };
+}
+
+function buildProjectTasksMiniSearch(projTasks) {
+  if (!isMiniSearchAvailable() || !projTasks || projTasks.length === 0) return null;
+  try {
+    const ms = new window.MiniSearch({
+      idField: 'id',
+      fields: ['normTitle'],
+      storeFields: ['id'],
+      searchOptions: {
+        prefix: true,
+        fuzzy: (term) => (term.length >= 4 ? 0.25 : 0)
+      }
+    });
+    ms.addAll(projTasks.map(t => ({
+      id: t.id,
+      normTitle: normalizeTitleForFuzzy(t.title || '')
+    })));
+    return ms;
+  } catch (e) {
+    return null;
+  }
+}
+
+function matchTaskForCalendarEvent(eventTitle, matchedProj, projectTaskIndexCache = null) {
+  if (!matchedProj) return null;
+  const candidateText = extractTaskCandidateFromEventTitle(eventTitle, matchedProj);
+  if (!candidateText || candidateText.length < 3) return null;
+
+  let projTasks;
+  let msIndex = null;
+  if (projectTaskIndexCache && projectTaskIndexCache.has(matchedProj.id)) {
+    const cached = projectTaskIndexCache.get(matchedProj.id);
+    projTasks = cached.tasks;
+    msIndex = cached.ms;
+  } else {
+    projTasks = (state.tasks || []).filter(t => t.projectId === matchedProj.id && !isCalendarContainerTask(t) && (t.title || '').trim().length > 0);
+    msIndex = buildProjectTasksMiniSearch(projTasks);
+    if (projectTaskIndexCache) {
+      projectTaskIndexCache.set(matchedProj.id, { tasks: projTasks, ms: msIndex });
+    }
+  }
+  if (!projTasks || projTasks.length === 0) return null;
+
+  // 1. Fast exact / punctuation-insensitive check first
+  const normCand = normalizeTitleForFuzzy(candidateText);
+  const compCand = compactAlnumForFuzzy(candidateText);
+  const exactMatches = projTasks.filter(t => {
+    const nt = normalizeTitleForFuzzy(t.title);
+    return nt === normCand || (compCand.length >= 4 && compactAlnumForFuzzy(t.title) === compCand);
+  });
+  if (exactMatches.length > 0) {
+    exactMatches.sort((a, b) => (a.status === 'Done' ? 1 : 0) - (b.status === 'Done' ? 1 : 0));
+    return { task: exactMatches[0], score: 1.0, mode: 'exact', candidateText };
+  }
+
+  // 2. Use MiniSearch to shortlist fuzzy candidates (falling back to full project task scan)
+  let pool = projTasks;
+  if (msIndex && normCand) {
+    const taskById = new Map();
+    projTasks.forEach(t => taskById.set(t.id, t));
+    let hits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'AND' });
+    if (hits.length === 0 && normCand.includes(' ')) {
+      hits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'OR' });
+    }
+    if (hits.length > 0) {
+      pool = hits.slice(0, 15).map(h => taskById.get(h.id)).filter(Boolean);
+    }
+  }
+
+  // 3. Verify shortlist with composite fuzzy similarity + ticket/ID conflict guard
+  let best = null;
+  for (const t of pool) {
+    const res = scoreCalendarTaskTitleMatch(candidateText, t.title);
+    if (!res) continue;
+    if (!best) {
+      best = { task: t, score: res.score, mode: res.mode, candidateText };
+      continue;
+    }
+    const scoreDiff = res.score - best.score;
+    if (scoreDiff > 0.02 || (Math.abs(scoreDiff) <= 0.02 && best.task.status === 'Done' && t.status !== 'Done')) {
+      best = { task: t, score: res.score, mode: res.mode, candidateText };
+    }
+  }
+  return best;
+}
+
+function promoteCalendarSubtaskToTaskSession(calContainerTask, sub, matchedTask, matchedMode = 'exact', matchedScore = 1) {
+  if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
+  const newSession = {
+    id: uid('cal'),
+    icsUid: sub.icsUid || '',
+    title: sub.title,
+    description: sub.description || '',
+    date: sub.plannedDate || todayStr(),
+    startTime: sub.plannedStartTime || '',
+    estimatedHours: Number(sub.estimatedHours || 0),
+    projectId: matchedTask.projectId,
+    linkedTaskId: matchedTask.id,
+    matchedMode,
+    matchedScore,
+    status: sub.status === 'Done' ? 'Done' : 'To do'
+  };
+  if (sub.actualDraftHours) newSession.actualDraftHours = sub.actualDraftHours;
+
+  calContainerTask.subtasks = (calContainerTask.subtasks || []).filter(s => s.id !== sub.id);
+  state.calendarEvents.push(newSession);
+
+  // Re-link any existing time entries from Imported Calendar Events subtask -> matched real task
+  state.timeEntries.forEach(entry => {
+    if (entry.taskId === calContainerTask.id && entry.subtaskId === sub.id) {
+      entry.projectId = matchedTask.projectId;
+      entry.taskId = matchedTask.id;
+      entry.subtaskId = null;
+      entry.calendarEventId = newSession.id;
+    }
+  });
+  if (state.activeTimer && state.activeTimer.taskId === calContainerTask.id && state.activeTimer.subtaskId === sub.id) {
+    state.activeTimer.taskId = matchedTask.id;
+    state.activeTimer.subtaskId = null;
+  }
+
+  return newSession;
+}
+
+function reconcileCalendarContainerEventsToTasks(onlyProjectId = '') {
+  let migrated = 0;
+  const cache = new Map();
+  const touchedContainers = new Set();
+
+  (state.tasks || []).forEach(t => {
+    if (!isCalendarContainerTask(t)) return;
+    if (onlyProjectId && t.projectId !== onlyProjectId && !t.isCalendarInbox) return;
+    const subsSnapshot = [...(t.subtasks || [])];
+    subsSnapshot.forEach(sub => {
+      const matchedProj = matchProjectByTitlePrefix(sub.title) || (!t.isCalendarInbox ? getProject(t.projectId) : null);
+      if (!matchedProj) return;
+      if (onlyProjectId && matchedProj.id !== onlyProjectId) return;
+      const taskMatch = matchTaskForCalendarEvent(sub.title, matchedProj, cache);
+      if (!taskMatch) return;
+      promoteCalendarSubtaskToTaskSession(t, sub, taskMatch.task, taskMatch.mode, taskMatch.score);
+      touchedContainers.add(t);
+      migrated++;
+    });
+  });
+
+  touchedContainers.forEach(ct => {
+    orderTaskSubtasks(ct);
+    syncCalendarContainerStatus(ct);
+  });
+  return migrated;
 }
 
 function ensureCalendarInboxTask() {
@@ -13303,9 +13946,11 @@ function countImportedCalendarEventsForScope(scopeProjectId, keepCompleted = fal
       });
     }
   });
-  if (scopeProjectId === '__all__') {
-    count += (state.calendarEvents || []).length;
-  }
+  (state.calendarEvents || []).forEach(ev => {
+    const evProjId = ev.projectId || (ev.linkedTaskId ? getTask(ev.linkedTaskId)?.projectId : '') || '';
+    if (scopeProjectId !== '__all__' && evProjId !== scopeProjectId) return;
+    if (!keepCompleted || ev.status !== 'Done') count++;
+  });
   return count;
 }
 
@@ -13414,9 +14059,16 @@ function executeClearCalendarEvents(e) {
     state.tasks = state.tasks.filter(t => !legacyTasksToRemove.has(t.id));
   }
 
-  if (scope === '__all__' && Array.isArray(state.calendarEvents) && state.calendarEvents.length > 0) {
-    removed += state.calendarEvents.length;
-    state.calendarEvents = [];
+  if (Array.isArray(state.calendarEvents) && state.calendarEvents.length > 0) {
+    const beforeCal = state.calendarEvents.length;
+    state.calendarEvents = state.calendarEvents.filter(ev => {
+      const evProjId = ev.projectId || (ev.linkedTaskId ? getTask(ev.linkedTaskId)?.projectId : '') || '';
+      const inScope = (scope === '__all__' || evProjId === scope);
+      if (!inScope) return true;
+      const shouldRemove = !keepDone || ev.status !== 'Done';
+      return !shouldRemove;
+    });
+    removed += (beforeCal - state.calendarEvents.length);
   }
 
   saveState();
@@ -13426,11 +14078,15 @@ function executeClearCalendarEvents(e) {
 }
 
 function findExistingIcsItem(icsKey, title, date) {
+  for (const ev of (state.calendarEvents || [])) {
+    if (icsKey && ev.icsUid && ev.icsUid === icsKey) return { item: ev, isCalendarSession: true, isSubtask: false, parent: null };
+    if (!icsKey && ev.title === title && ev.date === date) return { item: ev, isCalendarSession: true, isSubtask: false, parent: null };
+  }
   for (const t of state.tasks) {
-    if (icsKey && t.icsUid && t.icsUid === icsKey) return { item: t, isSubtask: false, parent: null };
+    if (icsKey && t.icsUid && t.icsUid === icsKey) return { item: t, isCalendarSession: false, isSubtask: false, parent: null };
     for (const s of (t.subtasks || [])) {
-      if (icsKey && s.icsUid && s.icsUid === icsKey) return { item: s, isSubtask: true, parent: t };
-      if (!icsKey && s.title === title && s.plannedDate === date) return { item: s, isSubtask: true, parent: t };
+      if (icsKey && s.icsUid && s.icsUid === icsKey) return { item: s, isCalendarSession: false, isSubtask: true, parent: t };
+      if (!icsKey && s.title === title && s.plannedDate === date) return { item: s, isCalendarSession: false, isSubtask: true, parent: t };
     }
   }
   return null;
@@ -13973,21 +14629,52 @@ function getCalendarItemMatchingTimeEntries(taskId, subtaskId, datesList) {
   );
 }
 
+function getCalendarSessionMatchingTimeEntries(sessionEv, datesList) {
+  if (!sessionEv) return [];
+  const dateSet = new Set();
+  (datesList || []).forEach(d => {
+    if (!d) return;
+    dateSet.add(d);
+    dateSet.add(getEffectiveTimeEntryDate(d));
+  });
+  return state.timeEntries.filter(entry => {
+    if (getTimeEntryType(entry) === 'budgeted') return false;
+    if (entry.calendarEventId && entry.calendarEventId === sessionEv.id) return true;
+    return Boolean(
+      !entry.calendarEventId &&
+      sessionEv.linkedTaskId &&
+      entry.taskId === sessionEv.linkedTaskId &&
+      !entry.subtaskId &&
+      dateSet.has(entry.date) &&
+      /^Calendar session:/i.test(entry.note || '')
+    );
+  });
+}
+
 function updateIcsFilterPreview() {
   const mode = document.getElementById('icsFilterMode')?.value;
   const customWrap = document.getElementById('icsCustomDates');
   if (customWrap) customWrap.style.display = mode === 'custom' ? 'grid' : 'none';
   const chosen = getFilteredPendingIcs();
-  let newCnt = 0, updCnt = 0, durChangedCnt = 0, willUntickCnt = 0;
+  let newCnt = 0, updCnt = 0, durChangedCnt = 0, willUntickCnt = 0, taskLinkedCnt = 0;
+  const taskMatchCache = new Map();
   chosen.forEach(ev => {
+    const matchedProj = matchProjectByTitlePrefix(ev.title);
+    if (matchedProj && matchTaskForCalendarEvent(ev.title, matchedProj, taskMatchCache)) {
+      taskLinkedCnt++;
+    }
     const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
     if (existing) {
       updCnt++;
       if (hasCalendarDurationChanged(existing.item, ev)) {
         durChangedCnt++;
-        const taskId = existing.isSubtask ? existing.parent.id : existing.item.id;
-        const subtaskId = existing.isSubtask ? existing.item.id : null;
-        const loggedMatches = getCalendarItemMatchingTimeEntries(taskId, subtaskId, [existing.item.plannedDate, ev.date]);
+        const loggedMatches = existing.isCalendarSession
+          ? getCalendarSessionMatchingTimeEntries(existing.item, [existing.item.date, ev.date])
+          : getCalendarItemMatchingTimeEntries(
+              existing.isSubtask ? existing.parent.id : existing.item.id,
+              existing.isSubtask ? existing.item.id : null,
+              [existing.item.plannedDate, ev.date]
+            );
         if (existing.item.status === 'Done' || loggedMatches.length > 0) {
           willUntickCnt++;
         }
@@ -13998,10 +14685,11 @@ function updateIcsFilterPreview() {
   });
   const lbl = document.getElementById('icsMatchCount');
   if (lbl) {
+    const taskNote = taskLinkedCnt > 0 ? `; ${taskLinkedCnt} matched to existing tasks` : '';
     const durNote = durChangedCnt > 0
       ? `; ${durChangedCnt} duration changed${willUntickCnt > 0 ? ` — ${willUntickCnt} will be unticked` : ''}`
       : '';
-    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated${durNote})`;
+    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated${taskNote}${durNote})`;
   }
 }
 
@@ -14060,16 +14748,79 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
   let unchanged = 0;
   let unticked = 0;
   let autoAssigned = 0;
+  let matchedToTask = 0;
   const touchedContainers = new Set();
+  const taskMatchCache = new Map();
+  if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
 
   (chosen || []).forEach(ev => {
     let desc = ev.description || '';
     if (trimDesc && desc.length > 250) desc = desc.slice(0, 250) + '…';
 
     const matchedProj = matchProjectByTitlePrefix(ev.title);
+    const taskMatch = matchedProj ? matchTaskForCalendarEvent(ev.title, matchedProj, taskMatchCache) : null;
     const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
+
     if (existing) {
       const target = existing.item;
+
+      // Case A: Already stored as a Task-linked Calendar Session in state.calendarEvents
+      if (existing.isCalendarSession) {
+        const prevDate = target.date || '';
+        const durationChanged = hasCalendarDurationChanged(target, ev);
+        const relinkedTask = Boolean(taskMatch && taskMatch.task.id !== target.linkedTaskId);
+        const fieldsChanged = Boolean(
+          durationChanged ||
+          relinkedTask ||
+          target.title !== ev.title ||
+          target.date !== ev.date ||
+          (target.startTime || '') !== (ev.startTime || '') ||
+          (desc && (target.description || '') !== desc)
+        );
+
+        target.title = ev.title;
+        target.date = ev.date;
+        target.startTime = ev.startTime;
+        target.estimatedHours = ev.estimatedHours;
+        if (desc) target.description = desc;
+
+        if (taskMatch) {
+          if (relinkedTask) {
+            state.timeEntries.forEach(entry => {
+              if (entry.calendarEventId === target.id) {
+                entry.projectId = taskMatch.task.projectId;
+                entry.taskId = taskMatch.task.id;
+                entry.subtaskId = null;
+              }
+            });
+            matchedToTask++;
+          }
+          target.projectId = taskMatch.task.projectId;
+          target.linkedTaskId = taskMatch.task.id;
+          target.matchedMode = taskMatch.mode;
+          target.matchedScore = taskMatch.score;
+        }
+
+        if (durationChanged) {
+          delete target.actualDraftHours;
+          const loggedMatches = getCalendarSessionMatchingTimeEntries(target, [prevDate, ev.date]);
+          const wasSelectedOnCalendar = Boolean(target.status === 'Done' || loggedMatches.length > 0);
+          if (wasSelectedOnCalendar) {
+            if (loggedMatches.length > 0) {
+              const dropIds = new Set(loggedMatches.map(entry => entry.id));
+              state.timeEntries = state.timeEntries.filter(entry => !dropIds.has(entry.id));
+            }
+            target.status = 'To do';
+            unticked++;
+          }
+        }
+
+        if (fieldsChanged) updated++;
+        else unchanged++;
+        return;
+      }
+
+      // Case B: Existing subtask inside Imported Calendar Events (or legacy task)
       const prevDate = target.plannedDate || '';
       const durationChanged = hasCalendarDurationChanged(target, ev);
       const fieldsChanged = Boolean(
@@ -14108,9 +14859,15 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
         }
       }
 
-      // If still in generic Calendar inbox and now matches a project prefix, auto-move as subtask
-      let movedToProj = false;
-      if (matchedProj && existing.isSubtask && existing.parent && existing.parent.isCalendarInbox) {
+      // If sitting inside an Imported Calendar Events container and now matches a real task, promote to a task-linked calendar session!
+      let movedToTarget = false;
+      if (taskMatch && existing.isSubtask && existing.parent && isCalendarContainerTask(existing.parent)) {
+        promoteCalendarSubtaskToTaskSession(existing.parent, target, taskMatch.task, taskMatch.mode, taskMatch.score);
+        touchedContainers.add(existing.parent);
+        matchedToTask++;
+        movedToTarget = true;
+      } else if (matchedProj && existing.isSubtask && existing.parent && existing.parent.isCalendarInbox) {
+        // Otherwise, if still in generic Calendar inbox and now matches a project prefix, auto-move to that project's Imported Calendar Events
         const destTask = ensureProjectCalendarEventsTask(matchedProj.id);
         if (destTask.id !== existing.parent.id) {
           existing.parent.subtasks = (existing.parent.subtasks || []).filter(s => s.id !== target.id);
@@ -14127,12 +14884,34 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
           touchedContainers.add(existing.parent);
           touchedContainers.add(destTask);
           autoAssigned++;
-          movedToProj = true;
+          movedToTarget = true;
         }
       }
 
-      if (fieldsChanged || movedToProj) updated++;
+      if (fieldsChanged || movedToTarget) updated++;
       else unchanged++;
+      return;
+    }
+
+    // New calendar event: if it matches an existing task (exact or fuzzy) under the prefixed project,
+    // link directly to the task instead of adding under "Imported Calendar Events"
+    if (taskMatch) {
+      state.calendarEvents.push({
+        id: uid('cal'),
+        icsUid: ev.icsUid || '',
+        title: ev.title,
+        description: desc,
+        date: ev.date,
+        startTime: ev.startTime,
+        estimatedHours: ev.estimatedHours,
+        projectId: taskMatch.task.projectId,
+        linkedTaskId: taskMatch.task.id,
+        matchedMode: taskMatch.mode,
+        matchedScore: taskMatch.score,
+        status: 'To do'
+      });
+      matchedToTask++;
+      added++;
       return;
     }
 
@@ -14166,7 +14945,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
     syncCalendarContainerStatus(ct);
   });
 
-  const anyChanges = added > 0 || updated > 0 || unticked > 0 || autoAssigned > 0;
+  const anyChanges = added > 0 || updated > 0 || unticked > 0 || autoAssigned > 0 || matchedToTask > 0;
   if (anyChanges) {
     saveState();
   }
@@ -14178,6 +14957,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
     unchanged,
     unticked,
     autoAssigned,
+    matchedToTask,
     anyChanges
   };
 }
@@ -14198,6 +14978,7 @@ function executeFilteredIcsImport(e) {
     if (result.updated > 0) parts.push(`${result.updated} updated`);
     if (result.unchanged > 0) parts.push(`${result.unchanged} unchanged`);
     if (result.unticked > 0) parts.push(`${result.unticked} unticked (duration changed)`);
+    if (result.matchedToTask > 0) parts.push(`${result.matchedToTask} linked directly to tasks`);
     if (result.autoAssigned > 0) parts.push(`${result.autoAssigned} auto-assigned to projects`);
     showToast(`Calendar sync complete: ${parts.join(', ')}`);
   } else {
@@ -14330,6 +15111,7 @@ async function runHourlyCalendarAutoSync(hourKey = '') {
       if (res.added > 0) parts.push(`${res.added} new`);
       if (res.updated > 0) parts.push(`${res.updated} updated`);
       if (res.unticked > 0) parts.push(`${res.unticked} unticked`);
+      if (res.matchedToTask > 0) parts.push(`${res.matchedToTask} linked to tasks`);
       if (res.autoAssigned > 0) parts.push(`${res.autoAssigned} auto-assigned`);
       summary = `Today: ${parts.join(', ')}`;
     }
@@ -14936,7 +15718,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.74';
+const CADENCE_VERSION = 'v1.75';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
