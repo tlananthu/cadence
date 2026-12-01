@@ -2969,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.75</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.76</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.75 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.76 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -13439,7 +13439,7 @@ function matchProjectByLogId(logId) {
   );
   if (byLogIds) return byLogIds;
   // Also match projects whose own name begins with that numeric code (e.g. "3094: Monash")
-  const idRe = new RegExp(`^#?${escapeRegExp(target)}(?:\s*[:\-–—\/]|\s+|$)`, 'i');
+  const idRe = new RegExp(`^#?${escapeRegExp(target)}(?:\\s*[:\\-–—\\/]|\\s+|$)`, 'i');
   return (state.projects || []).find(p =>
     !p.archived &&
     !p.isCalendarProject &&
@@ -13450,7 +13450,7 @@ function matchProjectByLogId(logId) {
 function normalizeTitleForFuzzy(str) {
   return String(str || '')
     .toLowerCase()
-    .replace(/[‐-―−]/g, '-')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -13587,7 +13587,7 @@ function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
   const projTokens = tokenizeTitleForFuzzy(rawName);
   if (projTokens.length > 0) {
     const flexPattern = projTokens.map(escapeRegExp).join('[^a-z0-9]+');
-    const flexRe = new RegExp(`^#?${flexPattern}(?:\s*[:\-–—\/|•]+\s*|\s+)`, 'i');
+    const flexRe = new RegExp(`^#?${flexPattern}(?:\\s*[:\\-–—\\/|•]+\\s*|\\s+)`, 'i');
     const m = rest.match(flexRe);
     if (m) {
       return stripLeadingSep(rest.slice(m[0].length));
@@ -13597,7 +13597,7 @@ function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
   // 2. Strip leading logId (e.g. "3094:") then optionally strip exact or slightly misspelled project tail (e.g. "Monash -" or "Monsh -")
   let strippedId = false;
   for (const id of logIds) {
-    const idRe = new RegExp(`^#?${escapeRegExp(id)}(?:\s*[:\-–—\/|]+\s*|\s+)`, 'i');
+    const idRe = new RegExp(`^#?${escapeRegExp(id)}(?:\\s*[:\\-–—\\/|]+\\s*|\\s+)`, 'i');
     const m = rest.match(idRe);
     if (m) {
       rest = rest.slice(m[0].length).trim();
@@ -13608,7 +13608,7 @@ function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
 
   const tailTokens = tokenizeTitleForFuzzy(tail);
   if (tailTokens.length > 0) {
-    const tailFlexRe = new RegExp(`^${tailTokens.map(escapeRegExp).join('[^a-z0-9]+')}(?:\s*[:\-–—\/|•]+\s*|\s+)`, 'i');
+    const tailFlexRe = new RegExp(`^${tailTokens.map(escapeRegExp).join('[^a-z0-9]+')}(?:\\s*[:\\-–—\\/|•]+\\s*|\\s+)`, 'i');
     const tm = rest.match(tailFlexRe);
     if (tm) {
       return stripLeadingSep(rest.slice(tm[0].length));
@@ -13644,40 +13644,72 @@ function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
   return '';
 }
 
+function isPrefixedCodeToken(tok) {
+  return /^[a-z]+\d+[a-z]*$/i.test(tok || '');
+}
+
 function hasConflictingCodeTokens(candTokens, taskTokens) {
-  const extractCodes = (tokens) => tokens.filter(t => /\d/.test(t));
-  const candCodes = extractCodes(candTokens);
-  const taskCodes = extractCodes(taskTokens);
-  if (candCodes.length === 0 || taskCodes.length === 0) return false;
+  const candPrefixed = candTokens.filter(isPrefixedCodeToken);
+  const taskPrefixed = taskTokens.filter(isPrefixedCodeToken);
 
-  const taskCodeSet = new Set(taskCodes);
-  const taskNumByPrefix = new Map();
-  taskCodes.forEach(c => {
-    const m = c.match(/^([a-z]*)(\d+)([a-z]*)$/);
-    if (m) {
-      const key = m[1] || '__num__';
-      if (!taskNumByPrefix.has(key)) taskNumByPrefix.set(key, new Set());
-      taskNumByPrefix.get(key).add(m[2]);
-    }
-  });
+  // 1. Strong guard on prefixed alphanumeric ticket/spec IDs (e.g. "sl13" vs "sl14", "web104" vs "web105")
+  if (candPrefixed.length > 0 && taskPrefixed.length > 0) {
+    const taskSet = new Set(taskPrefixed);
+    const taskNumByPrefix = new Map();
+    taskPrefixed.forEach(c => {
+      const m = c.match(/^([a-z]+)(\d+)([a-z]*)$/);
+      if (m) {
+        if (!taskNumByPrefix.has(m[1])) taskNumByPrefix.set(m[1], new Set());
+        taskNumByPrefix.get(m[1]).add(m[2]);
+      }
+    });
 
-  // If both sides share a code prefix (like "sl") with different numbers (e.g. "sl13" vs "sl14"), reject!
-  for (const c of candCodes) {
-    if (taskCodeSet.has(c)) continue;
-    const m = c.match(/^([a-z]*)(\d+)([a-z]*)$/);
-    if (m) {
-      const key = m[1] || '__num__';
-      const nums = taskNumByPrefix.get(key);
-      if (nums && !nums.has(m[2])) return true;
+    let anyPrefixedMatch = false;
+    for (const c of candPrefixed) {
+      if (taskSet.has(c)) {
+        anyPrefixedMatch = true;
+        continue;
+      }
+      const m = c.match(/^([a-z]+)(\d+)([a-z]*)$/);
+      if (m) {
+        const nums = taskNumByPrefix.get(m[1]);
+        if (nums && !nums.has(m[2])) return true;
+      }
     }
+    if (!anyPrefixedMatch) return true;
+    // Prefixed ticket/spec IDs matched cleanly — do not let extra trailing numbers like "Phase 2" or "(2026)" reject it
+    return false;
   }
 
-  // If neither side shares ANY digit sequence at all, reject!
-  const candNums = new Set(candCodes.map(c => c.replace(/\D+/g, '')).filter(Boolean));
-  const taskNums = new Set(taskCodes.map(c => c.replace(/\D+/g, '')).filter(Boolean));
-  let anyNumOverlap = false;
-  candNums.forEach(n => { if (taskNums.has(n)) anyNumOverlap = true; });
-  return !anyNumOverlap;
+  // 2. If only pure numbers appear in the leading overlapping portion of both titles and none match, guard against "Task 104" vs "Task 105"
+  const minLen = Math.min(candTokens.length, taskTokens.length);
+  const candCoreNums = candTokens.slice(0, minLen).filter(t => /^\d+$/.test(t));
+  const taskCoreNums = taskTokens.slice(0, minLen).filter(t => /^\d+$/.test(t));
+  if (candCoreNums.length > 0 && taskCoreNums.length > 0) {
+    const taskNumSet = new Set(taskCoreNums);
+    const anyOverlap = candCoreNums.some(n => taskNumSet.has(n));
+    if (!anyOverlap) return true;
+  }
+
+  return false;
+}
+
+function tokenPairSimilarity(tok, other) {
+  if (!tok || !other) return 0;
+  if (tok === other) return 1.0;
+  if (/\d/.test(tok) || /\d/.test(other)) {
+    if (tok.replace(/\D+/g, '') !== other.replace(/\D+/g, '')) return 0;
+  }
+  const mLen = Math.max(tok.length, other.length);
+  if (tok.length >= 3 && other.length >= 3 && (other.startsWith(tok) || tok.startsWith(other))) {
+    return (Math.min(tok.length, other.length) / mLen) >= 0.6 ? 0.9 : 0.72;
+  }
+  const maxD = mLen >= 8 ? 2 : (mLen >= 4 ? 1 : 0);
+  if (maxD > 0) {
+    const d = boundedLevenshtein(tok, other, maxD);
+    if (d <= maxD) return 1 - (d / mLen);
+  }
+  return 0;
 }
 
 function scoreCalendarTaskTitleMatch(candidateText, taskTitle) {
@@ -13699,6 +13731,101 @@ function scoreCalendarTaskTitleMatch(candidateText, taskTitle) {
   // Prevent ticket/spec ID mix-ups like SL13 vs SL14
   if (hasConflictingCodeTokens(candTokens, taskTokens)) return null;
 
+  const tokenBestSim = (tok, pool) => {
+    let best = 0;
+    for (let i = 0; i < pool.length; i++) {
+      const sim = tokenPairSimilarity(tok, pool[i]);
+      if (sim > best) best = sim;
+      if (best === 1.0) return 1.0;
+    }
+    return best;
+  };
+
+  // 1. Prefix Matching (either direction): handles extra details at the end of the Task OR the Calendar Event
+  if (candTokens.length !== taskTokens.length) {
+    const candIsShorter = candTokens.length < taskTokens.length;
+    const shortTokens = candIsShorter ? candTokens : taskTokens;
+    const longTokens = candIsShorter ? taskTokens : candTokens;
+    const shortNorm = candIsShorter ? normCand : normTask;
+    const longNorm = candIsShorter ? normTask : normCand;
+    const shortComp = candIsShorter ? compCand : compTask;
+    const longComp = candIsShorter ? compTask : compCand;
+
+    const shortHasCode = shortTokens.some(isPrefixedCodeToken);
+    const isSpecificPrefix = Boolean(
+      (shortTokens.length >= 2 && shortNorm.length >= 7) ||
+      (shortTokens.length === 1 && (shortHasCode || shortNorm.length >= 8))
+    );
+
+    if (isSpecificPrefix) {
+      const lenRatio = shortNorm.length / Math.max(1, longNorm.length);
+
+      // 1a. Exact leading prefix match (e.g. Task has extra details at the end, or Calendar item has extra details at the end)
+      if (longNorm.startsWith(shortNorm + ' ') || (shortComp.length >= 6 && longComp.startsWith(shortComp))) {
+        return { score: Math.min(0.98, 0.92 + (0.06 * lenRatio)), mode: 'exact' };
+      }
+
+      // 1b. Fuzzy leading prefix match (handles spelling mistakes + extra details at the end simultaneously)
+      const k = shortTokens.length;
+      const sliceLens = Array.from(new Set([k, k - 1, k + 1].filter(len => len >= 1 && len <= longTokens.length)));
+      let bestPrefCharSim = 0;
+      for (const sLen of sliceLens) {
+        const longSliceNorm = longTokens.slice(0, sLen).join(' ');
+        const d = fullLevenshteinDistance(shortNorm, longSliceNorm);
+        const sim = 1 - (d / Math.max(shortNorm.length, longSliceNorm.length));
+        if (sim > bestPrefCharSim) bestPrefCharSim = sim;
+      }
+      if (shortComp.length >= 6) {
+        const longCompSlice = longComp.slice(0, Math.min(longComp.length, shortComp.length));
+        const dComp = fullLevenshteinDistance(shortComp, longCompSlice);
+        const compPrefSim = 1 - (dComp / Math.max(shortComp.length, longCompSlice.length));
+        if (compPrefSim > bestPrefCharSim) bestPrefCharSim = compPrefSim;
+      }
+
+      const longWindow = longTokens.slice(0, Math.min(longTokens.length, k + 1));
+      const longHead = longTokens.slice(0, Math.min(longTokens.length, k));
+      let sSum = 0;
+      shortTokens.forEach(st => { sSum += tokenBestSim(st, longWindow); });
+      let lSum = 0;
+      longHead.forEach(lt => { lSum += tokenBestSim(lt, shortTokens); });
+      const sCov = sSum / shortTokens.length;
+      const lCov = lSum / longHead.length;
+      const prefF1 = (sCov + lCov) > 0 ? (2 * sCov * lCov) / (sCov + lCov) : 0;
+
+      if (bestPrefCharSim >= 0.78 || (prefF1 >= 0.80 && bestPrefCharSim >= 0.66)) {
+        const prefScore = Math.min(0.95, 0.80 + (0.12 * ((prefF1 * 0.55) + (bestPrefCharSim * 0.45))) + (0.03 * lenRatio));
+        return { score: prefScore, mode: 'fuzzy' };
+      }
+    }
+  }
+
+  // 2. Shared Leading Core Match: handles BOTH the Task and the Calendar Event having different extra details at the end
+  //    e.g. Task: "EXTN-SL14-End of Day Process File - UAT Testing" vs Cal: "3094: Monash - EXTN-SL14-End of Day Process File - Client Call"
+  let sharedLeadCount = 0;
+  let sharedLeadChars = 0;
+  let sharedLeadHasCode = false;
+  const maxLead = Math.min(candTokens.length, taskTokens.length);
+  for (let i = 0; i < maxLead; i++) {
+    const sim = tokenPairSimilarity(candTokens[i], taskTokens[i]);
+    if (sim >= 0.78) {
+      sharedLeadCount++;
+      sharedLeadChars += Math.min(candTokens[i].length, taskTokens[i].length);
+      if (isPrefixedCodeToken(candTokens[i]) || isPrefixedCodeToken(taskTokens[i])) {
+        sharedLeadHasCode = true;
+      }
+    } else {
+      break;
+    }
+  }
+  if (
+    (sharedLeadCount >= 4 && sharedLeadChars >= 16) ||
+    (sharedLeadCount >= 3 && sharedLeadHasCode && sharedLeadChars >= 12)
+  ) {
+    const coreRatio = sharedLeadCount / Math.max(candTokens.length, taskTokens.length);
+    return { score: Math.min(0.91, 0.80 + (0.10 * coreRatio)), mode: 'fuzzy' };
+  }
+
+  // 3. Full-title fuzzy comparison (handles word reordering or typos without strict prefix alignment)
   const maxLen = Math.max(normCand.length, normTask.length);
   const charDist = fullLevenshteinDistance(normCand, normTask);
   const charSim = maxLen > 0 ? Math.max(0, 1 - (charDist / maxLen)) : 0;
@@ -13706,31 +13833,6 @@ function scoreCalendarTaskTitleMatch(candidateText, taskTitle) {
   const compMax = Math.max(compCand.length, compTask.length);
   const compSim = compMax > 0 ? Math.max(0, 1 - (fullLevenshteinDistance(compCand, compTask) / compMax)) : 0;
   const bestCharSim = Math.max(charSim, compSim);
-
-  const tokenBestSim = (tok, pool) => {
-    let best = 0;
-    for (let i = 0; i < pool.length; i++) {
-      const other = pool[i];
-      if (tok === other) return 1.0;
-      // Digit-bearing codes must match digits closely
-      if (/\d/.test(tok) || /\d/.test(other)) {
-        if (tok.replace(/\D+/g, '') !== other.replace(/\D+/g, '')) continue;
-      }
-      const mLen = Math.max(tok.length, other.length);
-      if (tok.length >= 3 && other.length >= 3 && (other.startsWith(tok) || tok.startsWith(other))) {
-        best = Math.max(best, Math.min(tok.length, other.length) / mLen >= 0.6 ? 0.9 : 0.72);
-        continue;
-      }
-      const maxD = mLen >= 8 ? 2 : (mLen >= 4 ? 1 : 0);
-      if (maxD > 0) {
-        const d = boundedLevenshtein(tok, other, maxD);
-        if (d <= maxD) {
-          best = Math.max(best, 1 - (d / mLen));
-        }
-      }
-    }
-    return best;
-  };
 
   let candHitSum = 0;
   candTokens.forEach(ct => { candHitSum += tokenBestSim(ct, taskTokens); });
@@ -13812,21 +13914,29 @@ function matchTaskForCalendarEvent(eventTitle, matchedProj, projectTaskIndexCach
     return { task: exactMatches[0], score: 1.0, mode: 'exact', candidateText };
   }
 
-  // 2. Use MiniSearch to shortlist fuzzy candidates (falling back to full project task scan)
+  // 2. Build candidate pool: scan full project list when <= 250 tasks (instant),
+  //    or combine MiniSearch top hits with prefix candidates for huge projects
   let pool = projTasks;
-  if (msIndex && normCand) {
+  if (projTasks.length > 250 && msIndex && normCand) {
     const taskById = new Map();
     projTasks.forEach(t => taskById.set(t.id, t));
-    let hits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'AND' });
-    if (hits.length === 0 && normCand.includes(' ')) {
-      hits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'OR' });
+    const poolIds = new Set();
+    const andHits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'AND' });
+    andHits.slice(0, 25).forEach(h => poolIds.add(h.id));
+    if (poolIds.size < 20 && normCand.includes(' ')) {
+      const orHits = msIndex.search(normCand, { prefix: true, fuzzy: (term) => (term.length >= 4 ? 0.25 : 0), combineWith: 'OR' });
+      orHits.slice(0, 30).forEach(h => poolIds.add(h.id));
     }
-    if (hits.length > 0) {
-      pool = hits.slice(0, 15).map(h => taskById.get(h.id)).filter(Boolean);
+    projTasks.forEach(t => {
+      const nt = normalizeTitleForFuzzy(t.title);
+      if (nt.startsWith(normCand + ' ') || normCand.startsWith(nt + ' ')) poolIds.add(t.id);
+    });
+    if (poolIds.size > 0) {
+      pool = Array.from(poolIds).map(id => taskById.get(id)).filter(Boolean);
     }
   }
 
-  // 3. Verify shortlist with composite fuzzy similarity + ticket/ID conflict guard
+  // 3. Verify candidates with exact-prefix, fuzzy-prefix, shared-core, and full fuzzy scoring
   let best = null;
   for (const t of pool) {
     const res = scoreCalendarTaskTitleMatch(candidateText, t.title);
@@ -13836,7 +13946,7 @@ function matchTaskForCalendarEvent(eventTitle, matchedProj, projectTaskIndexCach
       continue;
     }
     const scoreDiff = res.score - best.score;
-    if (scoreDiff > 0.02 || (Math.abs(scoreDiff) <= 0.02 && best.task.status === 'Done' && t.status !== 'Done')) {
+    if (scoreDiff > 0.015 || (Math.abs(scoreDiff) <= 0.015 && best.task.status === 'Done' && t.status !== 'Done')) {
       best = { task: t, score: res.score, mode: res.mode, candidateText };
     }
   }
@@ -15718,7 +15828,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.75';
+const CADENCE_VERSION = 'v1.76';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
