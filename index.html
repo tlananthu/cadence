@@ -2969,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.73</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.74</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.73 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.74 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3314,6 +3314,7 @@ let state = {
     proxyUrl: '',
     calendarIcsUrl: '',
     calendarAutoSyncHourly: true,
+    myName: '',
     myTeam: '',
     defaultTaskView: 'list' // list | todo | kanban
   },
@@ -3424,7 +3425,7 @@ async function loadState() {
       state.calendarEvents = idbData.calendarEvents || [];
       state.assignees = idbData.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = idbData.savedTaskFilters || [];
       state.defaultTaskFilter = idbData.defaultTaskFilter || null;
@@ -3454,7 +3455,7 @@ async function loadState() {
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
@@ -4255,7 +4256,7 @@ function importBackup(event) {
       syncAssigneesFromTasks();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.activeTimer = null;
       state.ui.taskFilters.defaultApplied = false;
@@ -4372,6 +4373,7 @@ function renderToday(el) {
         taskId: t.id,
         subtaskId: null,
         title: t.title,
+        assignee: (t.assignee || '').trim(),
         project: getProject(t.projectId)?.name || 'No Project',
         startTime: (isPlannedToday && t.plannedStartTime) ? t.plannedStartTime : '—',
         estHours: Number(t.estimatedHours || 0),
@@ -4390,6 +4392,7 @@ function renderToday(el) {
           taskId: t.id,
           subtaskId: sub.id,
           title: `${t.title} → ${sub.title}`,
+          assignee: (sub.assignee || '').trim(),
           project: getProject(t.projectId)?.name || 'No Project',
           startTime: (subPlannedToday && sub.plannedStartTime) ? sub.plannedStartTime : '—',
           estHours: Number(sub.estimatedHours || 0),
@@ -4457,6 +4460,7 @@ function renderToday(el) {
                 <th>Time</th>
                 <th>Type</th>
                 <th>Item</th>
+                <th>Owner</th>
                 <th>Status</th>
                 <th>Planned</th>
                 <th>Actual</th>
@@ -4467,6 +4471,9 @@ function renderToday(el) {
                 const rowClick = item.subtaskId
                   ? `openSubtaskModal('${item.taskId}','${item.subtaskId}')`
                   : `openTaskModal('${item.taskId}')`;
+                const ownerHtml = item.assignee
+                  ? `<span class="badge b-assignee">👤 ${esc(item.assignee)}</span>`
+                  : `<span class="badge b-cat" title="Assigned to you">🙋 ${esc(getMyDisplayName())}</span>`;
                 return `
                   <tr style="cursor:pointer;" onclick="${rowClick}" title="Click to edit ${item.type.toLowerCase()}">
                     <td><strong>${esc(item.startTime)}</strong></td>
@@ -4477,6 +4484,7 @@ function renderToday(el) {
                       </div>
                     </td>
                     <td><strong>${esc(item.title)}</strong><div style="font-size:0.75rem;color:var(--text-muted)">${esc(item.project)}</div></td>
+                    <td style="white-space:nowrap;">${ownerHtml}</td>
                     <td><span class="badge ${statusBadgeClass(item.status)}">${esc(item.status)}</span></td>
                     <td>${item.estHours.toFixed(2)}h</td>
                     <td>${item.actualHours.toFixed(2)}h</td>
@@ -4895,6 +4903,22 @@ function getAllAssignees(includeLeft = true) {
     .sort((a, b) => a.localeCompare(b));
 }
 
+function getMyName() {
+  return (state.settings?.myName || '').trim();
+}
+
+function getMyDisplayName() {
+  return getMyName() || 'Me';
+}
+
+function setMyName(name) {
+  if (!state.settings) state.settings = {};
+  state.settings.myName = (name || '').trim();
+  saveState();
+  render();
+  showToast(state.settings.myName ? `🙋 Your name set to "${state.settings.myName}"` : '🙋 Reset your name to "Me"');
+}
+
 function getMyTeam() {
   return (state.settings?.myTeam || '').trim();
 }
@@ -4905,6 +4929,18 @@ function setMyTeam(teamName) {
   saveState();
   render();
   showToast(state.settings.myTeam ? `🙋 Your team set to "${state.settings.myTeam}"` : '🙋 Removed your team tag');
+}
+
+function setMyProfile(name, teamName) {
+  if (!state.settings) state.settings = {};
+  state.settings.myName = (name || '').trim();
+  state.settings.myTeam = (teamName || '').trim();
+  saveState();
+  render();
+  const parts = [];
+  if (state.settings.myName) parts.push(`Name: "${state.settings.myName}"`);
+  if (state.settings.myTeam) parts.push(`Team: "${state.settings.myTeam}"`);
+  showToast(parts.length ? `🙋 Saved (${parts.join(' • ')})` : '🙋 Cleared your name & team tags');
 }
 
 function getAllTeams() {
@@ -5305,14 +5341,15 @@ function renderAssigneeProgressStrip() {
     const grp = ensureGroup(meGrpKey, meGrpLabel, meGrpToken);
     grp.openSum += meStats.open;
     grp.totalSum += meStats.total;
+    const myDisp = getMyDisplayName();
     grp.membersHtml.push(buildAssigneePillHtml({
-      labelText: 'Me',
+      labelText: myDisp,
       icon: '🙋',
       leftOrg: false,
       stats: meStats,
       isSelected: isSelectedFn('__me__'),
       onClickExpr: "toggleAssigneeSelection('__me__')",
-      titleText: `Me${myTeamName ? ' (' + myTeamName + ')' : ''}: ${meStats.open} open, ${meStats.done}/${meStats.total} done`
+      titleText: `${myDisp}${myTeamName ? ' (' + myTeamName + ')' : ''}: ${meStats.open} open, ${meStats.done}/${meStats.total} done`
     }));
   }
 
@@ -5408,7 +5445,7 @@ function renderActiveFilterPills() {
   const selAss = getSelectedAssignees();
   if (selAss.length > 0) {
     const myTmLbl = getMyTeam();
-    const names = selAss.map(x => x === '__me__' ? 'Me' : (x === '__my_team__' ? `My Team${myTmLbl ? ' (' + myTmLbl + ')' : ''}` : (x === '__delegated__' ? 'Others' : x))).join(', ');
+    const names = selAss.map(x => x === '__me__' ? getMyDisplayName() : (x === '__my_team__' ? `My Team${myTmLbl ? ' (' + myTmLbl + ')' : ''}` : (x === '__delegated__' ? 'Others' : x))).join(', ');
     pills.push({ label: `👤 ${names}`, clear: "state.ui.taskFilters.assignees=[];render()" });
   }
   if (f.status && f.status !== '__open__') {
@@ -7131,28 +7168,31 @@ function renderAssignees(el) {
   const leftCount = list.filter(a => a.leftOrg).length;
   const teams = getAllTeams();
 
+  const myName = getMyName();
+  const myDisplayName = getMyDisplayName();
   const myTeam = getMyTeam();
   const meDirStats = computeAssigneeStats(n => !n, today);
 
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-      <p class="helper-banner" style="margin:0;">Manage team members, email IDs, and teams—including tagging yourself (<strong>Me</strong>) to a team.</p>
+      <p class="helper-banner" style="margin:0;">Manage team members, email IDs, and teams—including tagging your own name and team for <strong>Me</strong>.</p>
       <button class="btn btn-primary" onclick="openAssigneeModal()">+ New Assignee</button>
     </div>
 
     <div class="card" style="margin-bottom:16px;padding:12px 16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
-          <div style="font-weight:700;font-size:0.94rem;">🙋 My Team Tag (Self)</div>
-          <div class="field-hint" style="margin-top:2px;">Tag yourself to a team so tasks assigned to <strong>Me</strong> appear in that team's swimlane and team filter.</div>
+          <div style="font-weight:700;font-size:0.94rem;">🙋 My Profile (Self)</div>
+          <div class="field-hint" style="margin-top:2px;">Tag a display name and team for <strong>Me</strong>. Your name shows as Owner on <strong>Today → Planned for Today</strong> whenever Assignee is blank.</div>
         </div>
-        <form onsubmit="event.preventDefault();setMyTeam(document.getElementById('myTeamInput').value)" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <input type="text" id="myTeamInput" list="myTeamsDatalist" value="${esc(myTeam)}" placeholder="e.g. Platform, Functional, QA" style="width:220px;" />
+        <form onsubmit="event.preventDefault();setMyProfile(document.getElementById('myNameInput').value, document.getElementById('myTeamInput').value)" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="myNameInput" value="${esc(myName)}" placeholder="My name (e.g. Anantha)" style="width:190px;" title="Display name for Me" />
+          <input type="text" id="myTeamInput" list="myTeamsDatalist" value="${esc(myTeam)}" placeholder="My team (e.g. Platform, QA)" style="width:200px;" title="Team tag for Me" />
           <datalist id="myTeamsDatalist">
             ${teams.map(tm => `<option value="${esc(tm)}"></option>`).join('')}
           </datalist>
-          <button type="submit" class="btn btn-primary btn-sm">Save My Team</button>
-          ${myTeam ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="setMyTeam('')">Clear</button>` : ''}
+          <button type="submit" class="btn btn-primary btn-sm">Save</button>
+          ${(myName || myTeam) ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="setMyProfile('', '')">Clear</button>` : ''}
         </form>
       </div>
     </div>
@@ -7177,36 +7217,39 @@ function renderAssignees(el) {
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">👥 Directory (${list.length})</div>
+        <div class="card-title">👥 Directory (${list.length + 1})</div>
       </div>
-      ${list.length === 0 ? `<div class="empty-state">No assignees yet. Click <strong>+ New Assignee</strong> above or type a name when creating any task or subtask.</div>` : `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Team</th>
-                <th>Email ID</th>
-                <th>Status</th>
-                <th>Tasks / Subtasks</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style="background:var(--primary-soft);">
-                <td><strong>🙋 Me <span class="badge b-cat" style="font-size:0.68rem;margin-left:4px;">You</span></strong></td>
-                <td>${myTeam ? `<span class="badge b-cat">🏷️ ${esc(myTeam)}</span>` : '<span style="color:var(--text-muted);font-size:0.8rem;">Not tagged</span>'}</td>
-                <td><span style="color:var(--text-muted);font-size:0.8rem;">Self</span></td>
-                <td><span class="badge b-done">Active</span></td>
-                <td style="font-size:0.82rem;">
-                  <strong>${meDirStats.open}</strong> open • <strong>${meDirStats.done}</strong>/${meDirStats.total} done
-                  ${meDirStats.overdue ? ` • <span style="color:var(--danger);font-weight:700;">${meDirStats.overdue} overdue</span>` : ''}
-                </td>
-                <td style="white-space:nowrap;">
-                  <button class="btn btn-xs" onclick="document.getElementById('myTeamInput')?.focus();document.getElementById('myTeamInput')?.select();">Tag Team</button>
-                  ${myTeam ? `<button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="setMyTeam('')">Clear</button>` : ''}
-                </td>
-              </tr>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Team</th>
+              <th>Email ID</th>
+              <th>Status</th>
+              <th>Tasks / Subtasks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:var(--primary-soft);">
+              <td>
+                <strong>🙋 ${esc(myDisplayName)} <span class="badge b-cat" style="font-size:0.68rem;margin-left:4px;">You</span></strong>
+                ${myName ? `<div style="font-size:0.72rem;color:var(--text-muted);">Tagged as Me</div>` : ''}
+              </td>
+              <td>${myTeam ? `<span class="badge b-cat">🏷️ ${esc(myTeam)}</span>` : '<span style="color:var(--text-muted);font-size:0.8rem;">Not tagged</span>'}</td>
+              <td><span style="color:var(--text-muted);font-size:0.8rem;">Self</span></td>
+              <td><span class="badge b-done">Active</span></td>
+              <td style="font-size:0.82rem;">
+                <strong>${meDirStats.open}</strong> open • <strong>${meDirStats.done}</strong>/${meDirStats.total} done
+                ${meDirStats.overdue ? ` • <span style="color:var(--danger);font-weight:700;">${meDirStats.overdue} overdue</span>` : ''}
+              </td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-xs" onclick="document.getElementById('myNameInput')?.focus();document.getElementById('myNameInput')?.select();">Edit</button>
+                ${(myName || myTeam) ? `<button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="setMyProfile('', '')">Clear</button>` : ''}
+              </td>
+            </tr>
+            ${list.length === 0 ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">No other assignees yet. Click <strong>+ New Assignee</strong> above or type a name when creating any task or subtask.</td></tr>` : ''}
               ${list.map(a => {
                 const st = computeAssigneeStats(n => n.toLowerCase() === a.name.toLowerCase(), today);
                 return `
@@ -7233,10 +7276,9 @@ function renderAssignees(el) {
                   </tr>
                 `;
               }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
 }
@@ -11765,12 +11807,13 @@ function renderReports(el) {
       </div>
       ${(function() {
         const tToday = todayStr();
-        const people = ['Me', ...getAllAssignees(true)];
+        const people = ['__me__', ...getAllAssignees(true)];
         const rows = people.map(person => {
-          const meta = person === 'Me' ? { team: getMyTeam(), leftOrg: false } : getAssigneeMeta(person);
-          const st = computeAssigneeStats(name => person === 'Me' ? !name : name.toLowerCase() === person.toLowerCase(), tToday);
+          const isMe = person === '__me__';
+          const meta = isMe ? { team: getMyTeam(), leftOrg: false } : getAssigneeMeta(person);
+          const st = computeAssigneeStats(name => isMe ? !name : name.toLowerCase() === person.toLowerCase(), tToday);
           const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
-          return { person, team: meta?.team || '', leftOrg: !!meta?.leftOrg, ...st, pct };
+          return { person: isMe ? getMyDisplayName() : person, isMe, team: meta?.team || '', leftOrg: !!meta?.leftOrg, ...st, pct };
         });
         return `
           <div class="table-wrap">
@@ -11789,7 +11832,7 @@ function renderReports(el) {
               <tbody>
                 ${rows.map(r => `
                   <tr>
-                    <td><strong>${esc(r.person)}</strong> ${r.leftOrg ? '<span class="badge b-blocked">Left org</span>' : ''}</td>
+                    <td><strong>${esc(r.person)}</strong> ${r.isMe ? '<span class="badge b-cat" style="font-size:0.68rem;">You</span>' : ''} ${r.leftOrg ? '<span class="badge b-blocked">Left org</span>' : ''}</td>
                     <td>${r.team ? esc(r.team) : '—'}</td>
                     <td>${r.open}</td>
                     <td>${r.done}</td>
@@ -14893,7 +14936,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.73';
+const CADENCE_VERSION = 'v1.74';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
