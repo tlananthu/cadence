@@ -2969,7 +2969,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.77</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.78</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3006,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.77 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.78 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -4860,6 +4860,12 @@ function saveProjectForm(e, projectId) {
     ensureProjectCalendarEventsTask(newProj.id);
     if (isDefault) state.ui.taskFilters.projectId = newProj.id;
     showToast('Project created');
+  }
+  if (typeof reconcileCalendarContainerEventsToTasks === 'function') {
+    const movedCnt = reconcileCalendarContainerEventsToTasks();
+    if (movedCnt > 0) {
+      showToast(`Project saved • re-tagged ${movedCnt} calendar event${movedCnt === 1 ? '' : 's'}`);
+    }
   }
   saveState();
   closeModal();
@@ -13451,22 +13457,36 @@ function extractLeadingLogId(eventTitle) {
   return m ? m[1] : '';
 }
 
-function matchProjectByLogId(logId) {
+function matchProjectsByLogId(logId) {
   const target = String(logId || '').trim().replace(/^#/, '');
-  if (!target) return null;
-  const byLogIds = (state.projects || []).find(p =>
-    !p.archived &&
-    Array.isArray(p.logIds) &&
-    p.logIds.some(id => String(id).trim().replace(/^#/, '') === target)
-  );
-  if (byLogIds) return byLogIds;
-  // Also match projects whose own name begins with that numeric code (e.g. "3094: Monash")
+  if (!target) return [];
   const idRe = new RegExp(`^#?${escapeRegExp(target)}(?:\\s*[:\\-–—\\/]|\\s+|$)`, 'i');
-  return (state.projects || []).find(p =>
-    !p.archived &&
-    !p.isCalendarProject &&
-    idRe.test((p.name || '').trim())
-  ) || null;
+  const seen = new Set();
+  const out = [];
+
+  // 1. Projects explicitly declaring this logId
+  (state.projects || []).forEach(p => {
+    if (p.archived || p.isCalendarProject || seen.has(p.id)) return;
+    if (Array.isArray(p.logIds) && p.logIds.some(id => String(id).trim().replace(/^#/, '') === target)) {
+      seen.add(p.id);
+      out.push(p);
+    }
+  });
+
+  // 2. Projects whose own name begins with that numeric code (e.g. "2858: Learn", "2858: Ellucian")
+  (state.projects || []).forEach(p => {
+    if (p.archived || p.isCalendarProject || seen.has(p.id)) return;
+    if (idRe.test((p.name || '').trim())) {
+      seen.add(p.id);
+      out.push(p);
+    }
+  });
+
+  return out;
+}
+
+function matchProjectByLogId(logId) {
+  return matchProjectsByLogId(logId)[0] || null;
 }
 
 function normalizeTitleForFuzzy(str) {
@@ -13517,12 +13537,14 @@ function splitProjectNameParts(proj) {
   return { rawName, code, tail, logIds };
 }
 
-function matchProjectByTitlePrefix(eventTitle) {
-  const leadingId = extractLeadingLogId(eventTitle);
-  if (leadingId) {
-    const byId = matchProjectByLogId(leadingId);
-    if (byId) return byId;
-  }
+function matchesTokenPrefixWithDelim(rawStr, tokens) {
+  if (!rawStr || !tokens || tokens.length === 0) return false;
+  const pattern = tokens.map(escapeRegExp).join('[^a-z0-9]+');
+  const re = new RegExp(`^#?${pattern}(?:$|[\\s:\\-–—\\/|\\[\\]\\(\\)\\.,_])`, 'i');
+  return re.test(rawStr);
+}
+
+function matchProjectByTitlePrefixWithMeta(eventTitle) {
   const cleanedRaw = String(eventTitle || '').trim().replace(/^[\[\(]+/, '');
   const normTitle = cleanedRaw.replace(/\s+/g, ' ').toLowerCase();
   if (!normTitle) return null;
@@ -13531,29 +13553,109 @@ function matchProjectByTitlePrefix(eventTitle) {
     .filter(p => !p.archived && !p.isCalendarProject && (p.name || '').trim().toLowerCase() !== 'calendar' && (p.name || '').trim().length > 0)
     .sort((a, b) => b.name.trim().length - a.name.trim().length);
 
-  // 1. Exact or punctuation-tolerant prefix match against project name or non-numeric project tail
+  // 1. Exact or separator-flexible FULL project name prefix match first (longest/most specific name wins).
+  //    Ensures "2858: Learn - ..." always matches "2858: Learn" instead of "2858: Ellucian".
   for (const p of candidates) {
     const normProj = p.name.trim().replace(/\s+/g, ' ').toLowerCase();
-    if (normTitle === normProj) return p;
+    if (normTitle === normProj) return { project: p, isAmbiguousLogIdFallback: false, matchType: 'exact-full' };
     if (normTitle.startsWith(normProj)) {
       const nextChar = normTitle.slice(normProj.length, normProj.length + 1);
       if (/^[\s:\-–—\/|\[\]\(\)\.,_]/.test(nextChar)) {
-        return p;
+        return { project: p, isAmbiguousLogIdFallback: false, matchType: 'exact-full' };
       }
     }
+    const projTokens = tokenizeTitleForFuzzy(p.name);
+    if (projTokens.length > 0 && matchesTokenPrefixWithDelim(cleanedRaw, projTokens)) {
+      return { project: p, isAmbiguousLogIdFallback: false, matchType: 'token-full' };
+    }
+  }
+
+  // 2. Leading numeric Log ID matching (with full disambiguation when multiple projects share the same ID, e.g. 2858)
+  const leadingId = extractLeadingLogId(eventTitle);
+  if (leadingId) {
+    const idMatches = matchProjectsByLogId(leadingId);
+    if (idMatches.length === 1) {
+      return { project: idMatches[0], isAmbiguousLogIdFallback: false, matchType: 'unique-logid' };
+    }
+    if (idMatches.length > 1) {
+      const idStripRe = new RegExp(`^#?${escapeRegExp(leadingId)}(?:\\s*[:\\-–—\\/|\\]\\)]+\\s*|\\s+)`, 'i');
+      const afterId = cleanedRaw.replace(idStripRe, '').trim();
+
+      if (afterId) {
+        const sortedByTail = [...idMatches].sort((a, b) => splitProjectNameParts(b).tail.length - splitProjectNameParts(a).tail.length);
+
+        // 2a. Exact/token prefix match on project tail after the shared log ID (e.g. "Learn" vs "Ellucian")
+        for (const p of sortedByTail) {
+          const { tail } = splitProjectNameParts(p);
+          const tailTokens = tokenizeTitleForFuzzy(tail);
+          if (tailTokens.length > 0 && matchesTokenPrefixWithDelim(afterId, tailTokens)) {
+            return { project: p, isAmbiguousLogIdFallback: false, matchType: 'logid-tail-exact' };
+          }
+        }
+
+        // 2b. Fuzzy match on the segment immediately following the shared log ID (handles typos like "2858: Lern - ...")
+        const segMatch = afterId.match(/^(.+?)(?:\s*[:\-–—\/|•\]\)]\s*|\s+|$)/);
+        const afterTokens = tokenizeTitleForFuzzy(afterId);
+        let bestFuzzyProj = null;
+        let bestFuzzyDist = Infinity;
+        for (const p of sortedByTail) {
+          const { tail } = splitProjectNameParts(p);
+          const tailNorm = normalizeTitleForFuzzy(tail);
+          if (tailNorm.length < 3) continue;
+          const tailWordCount = tokenizeTitleForFuzzy(tail).length;
+          const probes = [];
+          if (segMatch && segMatch[1]) probes.push(normalizeTitleForFuzzy(segMatch[1]));
+          if (afterTokens.length >= tailWordCount && tailWordCount > 0) {
+            probes.push(afterTokens.slice(0, tailWordCount).join(' '));
+          }
+          const maxD = tailNorm.length >= 8 ? 2 : 1;
+          for (const probe of probes) {
+            if (!probe || probe.length < 3) continue;
+            const d = boundedLevenshtein(probe, tailNorm, maxD);
+            if (d <= maxD && d < bestFuzzyDist) {
+              bestFuzzyDist = d;
+              bestFuzzyProj = p;
+            }
+          }
+        }
+        if (bestFuzzyProj) {
+          return { project: bestFuzzyProj, isAmbiguousLogIdFallback: false, matchType: 'logid-tail-fuzzy' };
+        }
+
+        // 2c. Disambiguate by checking if the event title matches an existing task inside one of the shared-ID projects
+        let bestTaskProj = null;
+        let bestTaskScore = 0;
+        for (const p of idMatches) {
+          const tm = matchTaskForCalendarEvent(eventTitle, p);
+          if (tm && tm.score > bestTaskScore) {
+            bestTaskScore = tm.score;
+            bestTaskProj = p;
+          }
+        }
+        if (bestTaskProj) {
+          return { project: bestTaskProj, isAmbiguousLogIdFallback: false, matchType: 'logid-task-disambig' };
+        }
+      }
+
+      // 2d. Ambiguous shared-ID fallback (e.g. "2858: General Call" with no distinguishing name or task)
+      const defMatch = idMatches.find(p => p.isDefault) || idMatches[0];
+      return { project: defMatch, isAmbiguousLogIdFallback: true, matchType: 'shared-logid-fallback' };
+    }
+  }
+
+  // 3. Exact non-numeric project tail prefix match (for invites that omit the leading number, e.g. "Learn - Course")
+  const byTailLen = [...candidates].sort((a, b) => splitProjectNameParts(b).tail.length - splitProjectNameParts(a).tail.length);
+  for (const p of byTailLen) {
     const { tail } = splitProjectNameParts(p);
     if (tail && tail.length >= 3) {
-      const normTail = tail.toLowerCase();
-      if (normTitle.startsWith(normTail)) {
-        const nextChar = normTitle.slice(normTail.length, normTail.length + 1);
-        if (/^[\s:\-–—\/|\[\]\(\)\.,_]/.test(nextChar)) {
-          return p;
-        }
+      const tailTokens = tokenizeTitleForFuzzy(tail);
+      if (tailTokens.length > 0 && matchesTokenPrefixWithDelim(cleanedRaw, tailTokens)) {
+        return { project: p, isAmbiguousLogIdFallback: false, matchType: 'tail-only' };
       }
     }
   }
 
-  // 2. Fuzzy prefix match on the segment before the first clear separator (handles typos in project name)
+  // 4. Fuzzy prefix match on the segment before the first clear separator (handles typos in project name)
   const sepMatch = cleanedRaw.match(/^(.+?)(?:\s+[\-–—|\/]\s+|\]\s*[:\-–—]?\s*|\)\s*[:\-–—]?\s*|:\s+)/);
   if (sepMatch) {
     const segNorm = normalizeTitleForFuzzy(sepMatch[1]);
@@ -13572,11 +13674,16 @@ function matchProjectByTitlePrefix(eventTitle) {
           }
         }
       }
-      if (bestProj) return bestProj;
+      if (bestProj) return { project: bestProj, isAmbiguousLogIdFallback: false, matchType: 'fuzzy-full' };
     }
   }
 
   return null;
+}
+
+function matchProjectByTitlePrefix(eventTitle) {
+  const res = matchProjectByTitlePrefixWithMeta(eventTitle);
+  return res ? res.project : null;
 }
 
 function extractTaskCandidateFromEventTitle(eventTitle, matchedProj) {
@@ -14013,24 +14120,65 @@ function promoteCalendarSubtaskToTaskSession(calContainerTask, sub, matchedTask,
   return newSession;
 }
 
+function moveCalendarSubtaskToProjectContainer(srcContainerTask, sub, targetProjectId) {
+  const destTask = ensureProjectCalendarEventsTask(targetProjectId);
+  if (!destTask || destTask.id === srcContainerTask.id) return null;
+  srcContainerTask.subtasks = (srcContainerTask.subtasks || []).filter(s => s.id !== sub.id);
+  destTask.subtasks.push(sub);
+  state.timeEntries.forEach(entry => {
+    if (entry.taskId === srcContainerTask.id && entry.subtaskId === sub.id) {
+      entry.projectId = targetProjectId;
+      entry.taskId = destTask.id;
+    }
+  });
+  if (state.activeTimer && state.activeTimer.taskId === srcContainerTask.id && state.activeTimer.subtaskId === sub.id) {
+    state.activeTimer.taskId = destTask.id;
+  }
+  return destTask;
+}
+
 function reconcileCalendarContainerEventsToTasks(onlyProjectId = '') {
   let migrated = 0;
   const cache = new Map();
   const touchedContainers = new Set();
 
-  (state.tasks || []).forEach(t => {
-    if (!isCalendarContainerTask(t)) return;
-    if (onlyProjectId && t.projectId !== onlyProjectId && !t.isCalendarInbox) return;
+  // Snapshot containers because ensureProjectCalendarEventsTask may append a new container
+  const containers = (state.tasks || []).filter(isCalendarContainerTask);
+  containers.forEach(t => {
     const subsSnapshot = [...(t.subtasks || [])];
     subsSnapshot.forEach(sub => {
-      const matchedProj = matchProjectByTitlePrefix(sub.title) || (!t.isCalendarInbox ? getProject(t.projectId) : null);
+      const projMatch = matchProjectByTitlePrefixWithMeta(sub.title);
+      const matchedProj = (projMatch && projMatch.project)
+        ? projMatch.project
+        : (!t.isCalendarInbox ? getProject(t.projectId) : null);
       if (!matchedProj) return;
       if (onlyProjectId && matchedProj.id !== onlyProjectId) return;
+
+      // 1. If it matches a real task in the target project, promote to a task-linked calendar session
       const taskMatch = matchTaskForCalendarEvent(sub.title, matchedProj, cache);
-      if (!taskMatch) return;
-      promoteCalendarSubtaskToTaskSession(t, sub, taskMatch.task, taskMatch.mode, taskMatch.score);
-      touchedContainers.add(t);
-      migrated++;
+      if (taskMatch) {
+        promoteCalendarSubtaskToTaskSession(t, sub, taskMatch.task, taskMatch.mode, taskMatch.score);
+        touchedContainers.add(t);
+        migrated++;
+        return;
+      }
+
+      // 2. If it's in the wrong project's Imported Calendar Events (e.g. "2858: Learn - ..." previously put in "2858: Ellucian"),
+      //    re-route it cleanly when the title unambiguously matches the other project
+      const shouldRerouteContainer = Boolean(
+        projMatch &&
+        projMatch.project &&
+        projMatch.project.id !== t.projectId &&
+        (t.isCalendarInbox || !projMatch.isAmbiguousLogIdFallback)
+      );
+      if (shouldRerouteContainer) {
+        const destTask = moveCalendarSubtaskToProjectContainer(t, sub, projMatch.project.id);
+        if (destTask) {
+          touchedContainers.add(t);
+          touchedContainers.add(destTask);
+          migrated++;
+        }
+      }
     });
   });
 
@@ -14889,7 +15037,8 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
     let desc = ev.description || '';
     if (trimDesc && desc.length > 250) desc = desc.slice(0, 250) + '…';
 
-    const matchedProj = matchProjectByTitlePrefix(ev.title);
+    const projMatch = matchProjectByTitlePrefixWithMeta(ev.title);
+    const matchedProj = projMatch ? projMatch.project : null;
     const taskMatch = matchedProj ? matchTaskForCalendarEvent(ev.title, matchedProj, taskMatchCache) : null;
     const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
 
@@ -14998,21 +15147,17 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
         touchedContainers.add(existing.parent);
         matchedToTask++;
         movedToTarget = true;
-      } else if (matchedProj && existing.isSubtask && existing.parent && existing.parent.isCalendarInbox) {
-        // Otherwise, if still in generic Calendar inbox and now matches a project prefix, auto-move to that project's Imported Calendar Events
-        const destTask = ensureProjectCalendarEventsTask(matchedProj.id);
-        if (destTask.id !== existing.parent.id) {
-          existing.parent.subtasks = (existing.parent.subtasks || []).filter(s => s.id !== target.id);
-          destTask.subtasks.push(target);
-          state.timeEntries.forEach(entry => {
-            if (entry.taskId === existing.parent.id && entry.subtaskId === target.id) {
-              entry.projectId = matchedProj.id;
-              entry.taskId = destTask.id;
-            }
-          });
-          if (state.activeTimer && state.activeTimer.taskId === existing.parent.id && state.activeTimer.subtaskId === target.id) {
-            state.activeTimer.taskId = destTask.id;
-          }
+      } else if (
+        matchedProj &&
+        existing.isSubtask &&
+        existing.parent &&
+        isCalendarContainerTask(existing.parent) &&
+        matchedProj.id !== existing.parent.projectId &&
+        (existing.parent.isCalendarInbox || !projMatch.isAmbiguousLogIdFallback)
+      ) {
+        // Auto-move from generic Calendar inbox or mis-filed project container to the unambiguous matched project
+        const destTask = moveCalendarSubtaskToProjectContainer(existing.parent, target, matchedProj.id);
+        if (destTask) {
           touchedContainers.add(existing.parent);
           touchedContainers.add(destTask);
           autoAssigned++;
@@ -15850,7 +15995,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.77';
+const CADENCE_VERSION = 'v1.78';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
