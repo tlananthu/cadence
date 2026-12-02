@@ -1361,9 +1361,41 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     margin-bottom: 16px;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
+  }
+  .modal-header-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .autosave-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .autosave-status-pill.is-saving {
+    background: var(--info-soft);
+    color: var(--info);
+    border-color: rgba(14, 165, 233, 0.35);
+  }
+  .autosave-status-pill.is-saved {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: rgba(16, 185, 129, 0.35);
   }
   .modal-footer {
     display: flex;
@@ -3018,7 +3050,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.79</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.80</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3055,7 +3087,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.79 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.80 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3348,6 +3380,9 @@ function selectCardColorSwatch(inputId, color) {
     btn.classList.toggle('active', match);
     btn.textContent = match ? '✓' : (isNone ? '∅' : '');
   });
+  if (typeof scheduleActiveModalAutosave === 'function') {
+    scheduleActiveModalAutosave();
+  }
 }
 
 let state = {
@@ -4494,32 +4529,519 @@ async function confirmResetData() {
   showToast('All data cleared');
 }
 
-// ===================== MODAL HELPERS =====================
+// ===================== MODAL HELPERS & LIVE AUTO-SAVE =====================
+const NOTE_AUTOSAVE_RECOVERY_KEY = 'cadence_note_autosave_recovery_v1';
+const MODAL_AUTOSAVE_DEBOUNCE_MS = 800;
+let activeModalAutosave = null;
+let pendingRenderAfterModal = false;
+
+function formatAutosaveClock() {
+  try {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+}
+
+function updateModalAutosaveBadge(mode, timeText = '') {
+  const el = document.getElementById('modalAutosaveStatus');
+  if (!el) return;
+  el.classList.remove('is-saving', 'is-saved');
+  if (mode === 'saving') {
+    el.classList.add('is-saving');
+    el.textContent = '⏳ Saving…';
+  } else if (mode === 'saved') {
+    el.classList.add('is-saved');
+    el.textContent = timeText ? `✓ Auto-saved ${timeText}` : '✓ Auto-saved';
+  } else {
+    el.textContent = 'Auto-save on';
+  }
+}
+
+function getActiveModalAutosaveId(expectedType) {
+  if (activeModalAutosave && activeModalAutosave.type === expectedType && activeModalAutosave.entityId) {
+    return activeModalAutosave.entityId;
+  }
+  return '';
+}
+
+function isSearchHighlightOnlyMutation(mut) {
+  if (!mut) return false;
+  if (mut.type === 'childList') {
+    const touched = [...Array.from(mut.addedNodes || []), ...Array.from(mut.removedNodes || [])];
+    if (touched.length > 0 && touched.every(n => n.nodeType === 1 && n.tagName === 'MARK' && n.classList && n.classList.contains('search-hl'))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function initModalAutosave({ type, entityId = '', parentTaskId = '', editorId = '', initialStatus = '', initialSubtaskIds = null } = {}) {
+  teardownActiveModalAutosave({ flush: false, skipRender: true });
+  const modalBox = document.getElementById('modalBox');
+  const formEl = modalBox ? modalBox.querySelector('form') : null;
+  const ctx = {
+    type,
+    entityId: entityId || '',
+    parentTaskId: parentTaskId || '',
+    editorId: editorId || '',
+    initialStatus: initialStatus || '',
+    initialSubtaskIds: Array.isArray(initialSubtaskIds) ? [...initialSubtaskIds] : null,
+    timer: null,
+    dirty: false,
+    hasSaved: false,
+    formEl,
+    observer: null,
+    onFormEvent: null
+  };
+
+  const onFormEvent = (ev) => {
+    if (!activeModalAutosave || activeModalAutosave !== ctx) return;
+    if (ev && ev.target && ev.target.type === 'file') return;
+    scheduleActiveModalAutosave();
+  };
+  ctx.onFormEvent = onFormEvent;
+
+  if (formEl) {
+    formEl.addEventListener('input', onFormEvent);
+    formEl.addEventListener('change', onFormEvent);
+  }
+
+  if (editorId) {
+    const editorEl = document.getElementById(editorId);
+    if (editorEl && typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver((mutations) => {
+        if (!activeModalAutosave || activeModalAutosave !== ctx) return;
+        const hasRealEdit = mutations.some(m => !isSearchHighlightOnlyMutation(m));
+        if (hasRealEdit) scheduleActiveModalAutosave();
+      });
+      obs.observe(editorEl, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['data-hl', 'data-lang', 'colspan', 'rowspan']
+      });
+      ctx.observer = obs;
+    }
+  }
+
+  activeModalAutosave = ctx;
+  updateModalAutosaveBadge('idle');
+}
+
+function scheduleActiveModalAutosave() {
+  if (!activeModalAutosave) return;
+  activeModalAutosave.dirty = true;
+  updateModalAutosaveBadge('saving');
+  clearTimeout(activeModalAutosave.timer);
+  const targetCtx = activeModalAutosave;
+  targetCtx.timer = setTimeout(() => {
+    if (activeModalAutosave !== targetCtx) return;
+    flushActiveModalAutosave({ synchronous: false });
+  }, MODAL_AUTOSAVE_DEBOUNCE_MS);
+}
+
+function flushActiveModalAutosave({ synchronous = false } = {}) {
+  const ctx = activeModalAutosave;
+  if (!ctx) return false;
+  clearTimeout(ctx.timer);
+  ctx.timer = null;
+  if (!ctx.dirty) return false;
+
+  let saved = false;
+  try {
+    if (ctx.type === 'note') {
+      saved = performNoteAutosave(ctx, { synchronous });
+    } else if (ctx.type === 'task') {
+      saved = performTaskAutosave(ctx);
+    } else if (ctx.type === 'subtask') {
+      saved = performSubtaskAutosave(ctx);
+    }
+  } catch (err) {
+    console.warn('Auto-save failed:', err);
+  }
+  return saved;
+}
+
+function teardownActiveModalAutosave({ flush = false, skipRender = false } = {}) {
+  const ctx = activeModalAutosave;
+  if (!ctx) return;
+  if (flush && ctx.dirty) {
+    flushActiveModalAutosave({ synchronous: true });
+  }
+  clearTimeout(ctx.timer);
+  ctx.timer = null;
+  if (ctx.observer) {
+    try { ctx.observer.disconnect(); } catch (e) {}
+    ctx.observer = null;
+  }
+  if (ctx.formEl && ctx.onFormEvent) {
+    ctx.formEl.removeEventListener('input', ctx.onFormEvent);
+    ctx.formEl.removeEventListener('change', ctx.onFormEvent);
+  }
+  if (ctx.hasSaved && !skipRender) {
+    pendingRenderAfterModal = true;
+  }
+  activeModalAutosave = null;
+}
+
+function performNoteAutosave(ctx, { synchronous = false } = {}) {
+  const titleEl = document.getElementById('nTitle');
+  const bodyEl = document.getElementById('nBody');
+  const tagsEl = document.getElementById('nTags');
+  const projEl = document.getElementById('nProject');
+  const taskEl = document.getElementById('nTask');
+  const colorEl = document.getElementById('nColor');
+  if (!titleEl || !bodyEl) return false;
+
+  const draftTitle = (titleEl.value || '').trim();
+  const draftBody = sanitizeNoteHtml(bodyEl.innerHTML || '');
+  const plainBody = htmlToPlainText(draftBody);
+  const manualTags = (tagsEl?.value || '')
+    .split(',')
+    .map(x => x.trim().replace(/^#+/, '').toLowerCase())
+    .filter(Boolean);
+
+  // Don't create a completely empty brand-new note
+  if (!ctx.entityId && !draftTitle && !plainBody && manualTags.length === 0) {
+    ctx.dirty = false;
+    updateModalAutosaveBadge('idle');
+    return false;
+  }
+
+  const existingMeta = ctx.entityId ? (state.notesMeta || []).find(x => x.id === ctx.entityId) : null;
+  const nowIso = new Date().toISOString();
+  const noteId = existingMeta ? existingMeta.id : (ctx.entityId || uid('note'));
+
+  const rec = buildNoteRecords({
+    id: noteId,
+    title: draftTitle || 'Untitled Note',
+    color: normalizeHighlightColor(colorEl?.value || ''),
+    projectId: projEl?.value || '',
+    taskId: taskEl?.value || '',
+    tags: manualTags,
+    bodyHtml: draftBody,
+    createdAt: existingMeta ? existingMeta.createdAt : nowIso,
+    updatedAt: nowIso
+  });
+
+  ctx.entityId = rec.meta.id;
+  if (existingMeta) {
+    Object.assign(existingMeta, rec.meta);
+    sortNotesMetaList(state.notesMeta);
+  } else {
+    if (!Array.isArray(state.notesMeta)) state.notesMeta = [];
+    state.notesMeta.unshift(rec.meta);
+  }
+  cacheNoteBody(rec.body);
+  upsertNoteInSearchIndex(rec.searchDoc);
+
+  // Write a synchronous crash-recovery copy to localStorage in case tab closes mid-IndexedDB commit
+  try {
+    localStorage.setItem(NOTE_AUTOSAVE_RECOVERY_KEY, JSON.stringify({
+      id: rec.meta.id,
+      title: rec.meta.title,
+      color: rec.meta.color,
+      projectId: rec.meta.projectId,
+      taskId: rec.meta.taskId,
+      tags: rec.meta.tags,
+      bodyHtml: rec.body.bodyHtml,
+      createdAt: rec.meta.createdAt,
+      updatedAt: rec.meta.updatedAt
+    }));
+  } catch (e) {}
+
+  idbPutNoteRecord(rec.meta, rec.body)
+    .then(() => {
+      try {
+        const curRaw = localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+        if (curRaw) {
+          const cur = JSON.parse(curRaw);
+          if (cur && cur.id === rec.meta.id && cur.updatedAt === rec.meta.updatedAt) {
+            localStorage.removeItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+          }
+        }
+      } catch (e) {}
+    })
+    .catch(err => console.warn('Auto-save note to IndexedDB failed:', err));
+
+  ctx.dirty = false;
+  ctx.hasSaved = true;
+  pendingRenderAfterModal = true;
+  if (!synchronous) {
+    updateModalAutosaveBadge('saved', formatAutosaveClock());
+  }
+  return true;
+}
+
+async function recoverPendingAutosavedNoteIfAny() {
+  let raw = '';
+  try {
+    raw = localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY) || '';
+  } catch (e) {
+    return false;
+  }
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.id) {
+      localStorage.removeItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+      return false;
+    }
+    const rec = buildNoteRecords(parsed);
+    const existing = (state.notesMeta || []).find(x => x.id === rec.meta.id);
+    if (existing) {
+      const existingUpdated = existing.updatedAt || existing.createdAt || '';
+      if (!existingUpdated || rec.meta.updatedAt >= existingUpdated) {
+        Object.assign(existing, rec.meta);
+        sortNotesMetaList(state.notesMeta);
+        cacheNoteBody(rec.body);
+        upsertNoteInSearchIndex(rec.searchDoc);
+        await idbPutNoteRecord(rec.meta, rec.body);
+      }
+    } else {
+      if (!Array.isArray(state.notesMeta)) state.notesMeta = [];
+      state.notesMeta.unshift(rec.meta);
+      sortNotesMetaList(state.notesMeta);
+      cacheNoteBody(rec.body);
+      upsertNoteInSearchIndex(rec.searchDoc);
+      await idbPutNoteRecord(rec.meta, rec.body);
+    }
+    localStorage.removeItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+    return true;
+  } catch (err) {
+    console.warn('Could not recover pending autosaved note:', err);
+    return false;
+  }
+}
+
+function buildSubtasksFromTaskModalGrid(existingTask, defaultCategory) {
+  const domGridRows = document.querySelectorAll('#tSubtaskGridRows .modal-subtask-grid-row');
+  if (domGridRows.length > 0 && Array.isArray(tempTaskSubtaskRows)) {
+    domGridRows.forEach((rowEl, idx) => {
+      if (!tempTaskSubtaskRows[idx]) return;
+      const tInp = rowEl.querySelector('.st-grid-title-input');
+      const dInp = rowEl.querySelector('.st-grid-desc-input');
+      const aInp = rowEl.querySelector('.st-grid-assignee-input');
+      const cInp = rowEl.querySelector('.st-grid-done-input');
+      if (tInp) tempTaskSubtaskRows[idx].title = tInp.value;
+      if (dInp) tempTaskSubtaskRows[idx].description = dInp.value;
+      if (aInp) tempTaskSubtaskRows[idx].assignee = aInp.value;
+      if (cInp) {
+        if (cInp.checked) tempTaskSubtaskRows[idx].status = 'Done';
+        else if (tempTaskSubtaskRows[idx].status === 'Done') tempTaskSubtaskRows[idx].status = 'To do';
+      }
+    });
+  }
+
+  const rows = Array.isArray(tempTaskSubtaskRows) ? tempTaskSubtaskRows : [];
+  return rows
+    .filter(r => r && String(r.title || '').trim())
+    .map(r => {
+      const cleanTitle = String(r.title || '').trim();
+      const cleanDesc = String(r.description || '').trim();
+      const cleanAssignee = String(r.assignee || '').trim();
+      const cleanStatus = r.status || 'To do';
+      const orig = (r.id && existingTask)
+        ? (existingTask.subtasks || []).find(s => s.id === r.id)
+        : null;
+      if (cleanAssignee) ensureAssigneeRecord(cleanAssignee);
+      if (orig) {
+        const finalDesc = (r.origPlainDesc !== undefined && cleanDesc === r.origPlainDesc)
+          ? (orig.description || '')
+          : cleanDesc;
+        return {
+          ...orig,
+          title: cleanTitle,
+          description: finalDesc,
+          assignee: cleanAssignee,
+          status: cleanStatus
+        };
+      }
+      const assignedId = r.id || uid('sub');
+      r.id = assignedId; // keep stable across repeated auto-saves
+      return {
+        id: assignedId,
+        title: cleanTitle,
+        description: cleanDesc,
+        assignee: cleanAssignee,
+        status: cleanStatus,
+        dueDate: '',
+        category: defaultCategory || 'Administrative',
+        plannedDate: '',
+        plannedStartTime: '',
+        estimatedHours: 0,
+        externalRef: '',
+        blockedByTaskId: '',
+        learningProgress: 0
+      };
+    });
+}
+
+function performTaskAutosave(ctx) {
+  const titleEl = document.getElementById('tTitle');
+  const descEl = document.getElementById('tDesc');
+  if (!titleEl || !descEl) return false;
+
+  const existingTask = ctx.entityId ? getTask(ctx.entityId) : null;
+  const rawTitle = (titleEl.value || '').trim();
+  const safeDesc = sanitizeNoteHtml(descEl.innerHTML || '');
+  const plainDesc = htmlToPlainText(safeDesc);
+  const defProj = getDefaultProject();
+  const projectId = (document.getElementById('tProject')?.value || defProj?.id || state.projects[0]?.id || '').trim();
+  const stageId = (document.getElementById('tStage')?.value || '').trim();
+
+  const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, existingTask?.category || 'Administrative');
+
+  // Don't create a completely empty brand-new task
+  if (!existingTask && !rawTitle && !plainDesc && builtSubtasks.length === 0) {
+    ctx.dirty = false;
+    updateModalAutosaveBadge('idle');
+    return false;
+  }
+
+  const finalTitle = rawTitle || (existingTask ? existingTask.title : 'Untitled Task');
+  const payload = {
+    projectId,
+    stageId,
+    title: finalTitle,
+    color: normalizeHighlightColor(document.getElementById('tColor')?.value || ''),
+    assignee: (document.getElementById('tAssignee')?.value || '').trim(),
+    description: safeDesc,
+    status: document.getElementById('tStatus')?.value || 'To do',
+    priority: document.getElementById('tPriority')?.value || 'Medium',
+    dueDate: document.getElementById('tDue')?.value || '',
+    billableOverride: document.getElementById('tBillable')?.value || 'inherit',
+    blockedByTaskId: document.getElementById('tBlockedBy')?.value || '',
+    plannedDate: document.getElementById('tPlannedDate')?.value || '',
+    plannedStartTime: document.getElementById('tPlannedTime')?.value || '',
+    estimatedHours: Number(document.getElementById('tEstHours')?.value || 0),
+    plannedStatus: (function() {
+      const selVal = document.getElementById('tPlannedStatus')?.value || 'nonplanned';
+      const pDate = document.getElementById('tPlannedDate')?.value || '';
+      if (pDate && selVal === 'nonplanned' && !existingTask) return 'planned';
+      return selVal;
+    })(),
+    learningProgress: Number(document.getElementById('tLearningProgress')?.value || 0),
+    recurrence: document.getElementById('tRecurrence')?.value || 'none'
+  };
+
+  if (!Array.isArray(state.tasks)) state.tasks = [];
+
+  if (existingTask) {
+    Object.assign(existingTask, payload, { subtasks: builtSubtasks });
+  } else {
+    const created = { id: uid('task'), subtasks: builtSubtasks, ...payload };
+    state.tasks.unshift(created);
+    ctx.entityId = created.id;
+  }
+
+  if (payload.assignee) ensureAssigneeRecord(payload.assignee);
+  saveState();
+
+  ctx.dirty = false;
+  ctx.hasSaved = true;
+  pendingRenderAfterModal = true;
+  updateModalAutosaveBadge('saved', formatAutosaveClock());
+  return true;
+}
+
+function performSubtaskAutosave(ctx) {
+  const t = ctx.parentTaskId ? getTask(ctx.parentTaskId) : null;
+  const titleEl = document.getElementById('stTitle');
+  const descEl = document.getElementById('stDesc');
+  if (!t || !titleEl || !descEl) return false;
+  if (!Array.isArray(t.subtasks)) t.subtasks = [];
+
+  const existing = ctx.entityId ? t.subtasks.find(x => x.id === ctx.entityId) : null;
+  const rawTitle = (titleEl.value || '').trim();
+  const safeDesc = sanitizeNoteHtml(descEl.innerHTML || '');
+  const plainDesc = htmlToPlainText(safeDesc);
+
+  if (!existing && !rawTitle && !plainDesc) {
+    ctx.dirty = false;
+    updateModalAutosaveBadge('idle');
+    return false;
+  }
+
+  const payload = {
+    title: rawTitle || (existing ? existing.title : 'Untitled Subtask'),
+    assignee: (document.getElementById('stAssignee')?.value || '').trim(),
+    description: safeDesc,
+    status: document.getElementById('stStatus')?.value || 'To do',
+    dueDate: document.getElementById('stDue')?.value || '',
+    plannedDate: document.getElementById('stPlannedDate')?.value || '',
+    plannedStartTime: document.getElementById('stPlannedTime')?.value || '',
+    estimatedHours: Number(document.getElementById('stEstHours')?.value || 0),
+    blockedByTaskId: document.getElementById('stBlockedBy')?.value || ''
+  };
+
+  if (existing) {
+    Object.assign(existing, payload);
+  } else {
+    const createdSub = { id: uid('sub'), ...payload };
+    t.subtasks.push(createdSub);
+    ctx.entityId = createdSub.id;
+  }
+
+  if (payload.assignee) ensureAssigneeRecord(payload.assignee);
+  syncCalendarContainerStatus(t);
+  saveState();
+
+  ctx.dirty = false;
+  ctx.hasSaved = true;
+  pendingRenderAfterModal = true;
+  updateModalAutosaveBadge('saved', formatAutosaveClock());
+  return true;
+}
+
 function openModal(html, opts = {}) {
+  // Flush any active note/task/subtask auto-save before swapping modal content
+  if (activeModalAutosave) {
+    teardownActiveModalAutosave({ flush: true, skipRender: false });
+  }
   const box = document.getElementById('modalBox');
   box.classList.toggle('modal-wide-content', Boolean(opts.wideContent));
   box.classList.toggle('modal-note-editor', Boolean(opts.noteEditor));
   box.innerHTML = html;
   document.getElementById('modalBackdrop').classList.add('open');
 }
-let pendingRenderAfterModal = false;
 
 function isModalOpen() {
   return Boolean(document.getElementById('modalBackdrop')?.classList.contains('open'));
 }
 
-function closeModal() {
+function closeModal(opts = {}) {
+  if (activeModalAutosave) {
+    teardownActiveModalAutosave({
+      flush: !opts.skipAutosave,
+      skipRender: Boolean(opts.skipRender)
+    });
+  }
   const box = document.getElementById('modalBox');
   if (box) {
     box.classList.remove('modal-wide-content');
     box.classList.remove('modal-note-editor');
   }
   document.getElementById('modalBackdrop').classList.remove('open');
-  if (pendingRenderAfterModal) {
+  if (pendingRenderAfterModal && !opts.skipRender) {
     pendingRenderAfterModal = false;
     render();
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    flushActiveModalAutosave({ synchronous: true });
+  }
+});
+window.addEventListener('pagehide', () => {
+  flushActiveModalAutosave({ synchronous: true });
+});
+window.addEventListener('beforeunload', () => {
+  flushActiveModalAutosave({ synchronous: true });
+});
 
 // ===================== MAIN RENDER ROUTER =====================
 function render() {
@@ -6652,12 +7174,14 @@ function addTaskModalSubtaskRow(prefill = {}) {
 function removeTaskModalSubtaskRow(idx) {
   tempTaskSubtaskRows.splice(idx, 1);
   renderTaskModalSubtaskGrid();
+  scheduleActiveModalAutosave();
 }
 
 function toggleTaskModalSubtaskDone(idx, checked) {
   if (!tempTaskSubtaskRows[idx]) return;
   tempTaskSubtaskRows[idx].status = checked ? 'Done' : 'To do';
   renderTaskModalSubtaskGrid();
+  scheduleActiveModalAutosave();
 }
 
 function onSubtaskGridDragStart(event, idx) {
@@ -6688,6 +7212,7 @@ function onSubtaskGridDrop(event, targetIdx, rowEl) {
   const [moved] = tempTaskSubtaskRows.splice(fromIdx, 1);
   tempTaskSubtaskRows.splice(targetIdx, 0, moved);
   renderTaskModalSubtaskGrid();
+  scheduleActiveModalAutosave();
 }
 
 function renderTaskModalSubtaskGrid() {
@@ -6761,7 +7286,10 @@ function openTaskModal(taskId = null, opts = {}) {
 
   openModal(`
     <div class="modal-header">
-      <h3>${t ? 'Edit Task' : 'New Task'}</h3>
+      <div class="modal-header-title-wrap">
+        <h3>${t ? 'Edit Task' : 'New Task'}</h3>
+        <span id="modalAutosaveStatus" class="autosave-status-pill" title="Notes and task edits are automatically saved while this window is open">Auto-save on</span>
+      </div>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
     <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')">
@@ -6911,7 +7439,7 @@ function openTaskModal(taskId = null, opts = {}) {
           ${t ? `<button type="button" class="btn btn-sm btn-success" onclick="openQuickLogActualModal('${t.id}', null)" title="Mark this planned task as actual time">✓ Log Actual</button>` : ''}
         </div>
         <div style="display:flex;gap:8px;">
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          <button type="button" class="btn" onclick="closeModal()" title="Changes are auto-saved — click to close">Close</button>
           <button type="submit" class="btn btn-primary">Save Task</button>
         </div>
       </div>
@@ -6921,6 +7449,13 @@ function openTaskModal(taskId = null, opts = {}) {
   populateStageDropdown(defaultProjId, t?.stageId || '');
   renderTaskModalSubtaskGrid();
   initRichEditorTableSupport('tDesc');
+  initModalAutosave({
+    type: 'task',
+    entityId: t ? t.id : '',
+    editorId: 'tDesc',
+    initialStatus: t ? t.status : 'To do',
+    initialSubtaskIds: t ? (t.subtasks || []).map(s => s.id) : []
+  });
 }
 
 function populateStageDropdown(projectId, selectedStageId = '') {
@@ -6936,7 +7471,9 @@ function populateStageDropdown(projectId, selectedStageId = '') {
 function saveTaskForm(e, taskId) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
   try {
-    const cleanId = (typeof taskId === 'string') ? taskId.trim() : '';
+    const cleanPassedId = (typeof taskId === 'string') ? taskId.trim() : '';
+    const autosaveCtx = (activeModalAutosave && activeModalAutosave.type === 'task') ? activeModalAutosave : null;
+    const cleanId = cleanPassedId || (autosaveCtx ? autosaveCtx.entityId : '');
     const existingTask = cleanId ? getTask(cleanId) : null;
     const defProj = getDefaultProject();
     const projectId = (document.getElementById('tProject')?.value || defProj?.id || state.projects[0]?.id || '').trim();
@@ -6969,80 +7506,25 @@ function saveTaskForm(e, taskId) {
       plannedStatus: (function() {
         const selVal = document.getElementById('tPlannedStatus')?.value || 'nonplanned';
         const pDate = document.getElementById('tPlannedDate')?.value || '';
-        if (pDate && selVal === 'nonplanned' && !cleanId) return 'planned';
+        if (pDate && selVal === 'nonplanned' && !cleanPassedId) return 'planned';
         return selVal;
       })(),
       learningProgress: Number(document.getElementById('tLearningProgress')?.value || 0),
       recurrence: document.getElementById('tRecurrence')?.value || 'none'
     };
 
-    // Sync any live DOM values from the subtask grid into tempTaskSubtaskRows
-    const domGridRows = document.querySelectorAll('#tSubtaskGridRows .modal-subtask-grid-row');
-    if (domGridRows.length > 0 && Array.isArray(tempTaskSubtaskRows)) {
-      domGridRows.forEach((rowEl, idx) => {
-        if (!tempTaskSubtaskRows[idx]) return;
-        const tInp = rowEl.querySelector('.st-grid-title-input');
-        const dInp = rowEl.querySelector('.st-grid-desc-input');
-        const aInp = rowEl.querySelector('.st-grid-assignee-input');
-        const cInp = rowEl.querySelector('.st-grid-done-input');
-        if (tInp) tempTaskSubtaskRows[idx].title = tInp.value;
-        if (dInp) tempTaskSubtaskRows[idx].description = dInp.value;
-        if (aInp) tempTaskSubtaskRows[idx].assignee = aInp.value;
-        if (cInp) {
-          if (cInp.checked) tempTaskSubtaskRows[idx].status = 'Done';
-          else if (tempTaskSubtaskRows[idx].status === 'Done') tempTaskSubtaskRows[idx].status = 'To do';
-        }
-      });
-    }
-
-    const rows = Array.isArray(tempTaskSubtaskRows) ? tempTaskSubtaskRows : [];
-
-    const builtSubtasks = rows
-      .filter(r => r && String(r.title || '').trim())
-      .map(r => {
-        const cleanTitle = String(r.title || '').trim();
-        const cleanDesc = String(r.description || '').trim();
-        const cleanAssignee = String(r.assignee || '').trim();
-        const cleanStatus = r.status || 'To do';
-        const orig = (r.id && existingTask)
-          ? (existingTask.subtasks || []).find(s => s.id === r.id)
-          : null;
-        if (cleanAssignee) ensureAssigneeRecord(cleanAssignee);
-        if (orig) {
-          const finalDesc = (r.origPlainDesc !== undefined && cleanDesc === r.origPlainDesc)
-            ? (orig.description || '')
-            : cleanDesc;
-          return {
-            ...orig,
-            title: cleanTitle,
-            description: finalDesc,
-            assignee: cleanAssignee,
-            status: cleanStatus
-          };
-        }
-        return {
-          id: uid('sub'),
-          title: cleanTitle,
-          description: cleanDesc,
-          assignee: cleanAssignee,
-          status: cleanStatus,
-          dueDate: '',
-          category: payload.category || 'Administrative',
-          plannedDate: '',
-          plannedStartTime: '',
-          estimatedHours: 0,
-          externalRef: '',
-          blockedByTaskId: '',
-          learningProgress: 0
-        };
-      });
+    const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, payload.category || 'Administrative');
 
     if (!Array.isArray(state.tasks)) state.tasks = [];
 
     if (existingTask) {
-      const wasDone = existingTask.status === 'Done';
+      const wasDone = autosaveCtx ? (autosaveCtx.initialStatus === 'Done') : (existingTask.status === 'Done');
       const keptSubIds = new Set(builtSubtasks.map(s => s.id));
-      const removedSubIds = new Set((existingTask.subtasks || []).map(s => s.id).filter(id => !keptSubIds.has(id)));
+      const priorSubIds = new Set([
+        ...(existingTask.subtasks || []).map(s => s.id),
+        ...(autosaveCtx && Array.isArray(autosaveCtx.initialSubtaskIds) ? autosaveCtx.initialSubtaskIds : [])
+      ]);
+      const removedSubIds = new Set(Array.from(priorSubIds).filter(id => !keptSubIds.has(id)));
       if (removedSubIds.size > 0) {
         if (state.activeTimer && state.activeTimer.taskId === existingTask.id && removedSubIds.has(state.activeTimer.subtaskId)) {
           state.activeTimer = null;
@@ -7054,7 +7536,7 @@ function saveTaskForm(e, taskId) {
       if (!wasDone && existingTask.status === 'Done') {
         if (typeof spawnNextRecurringTask === 'function') spawnNextRecurringTask(existingTask);
       }
-      showToast('Task updated');
+      showToast(cleanPassedId ? 'Task updated' : 'Task created');
     } else {
       const created = { id: uid('task'), subtasks: builtSubtasks, ...payload };
       state.tasks.unshift(created);
@@ -7072,7 +7554,7 @@ function saveTaskForm(e, taskId) {
     }
     tempTaskSubtaskRows = [];
     saveState();
-    closeModal();
+    closeModal({ skipAutosave: true, skipRender: true });
     render();
   } catch (err) {
     console.error('Failed to save task:', err);
@@ -7126,7 +7608,10 @@ function openSubtaskModal(taskId, subId = null) {
 
   openModal(`
     <div class="modal-header">
-      <h3>${s ? 'Edit Subtask' : 'Add Subtask'}</h3>
+      <div class="modal-header-title-wrap">
+        <h3>${s ? 'Edit Subtask' : 'Add Subtask'}</h3>
+        <span id="modalAutosaveStatus" class="autosave-status-pill" title="Notes and subtask edits are automatically saved while this window is open">Auto-save on</span>
+      </div>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
     <p class="field-hint" style="margin-bottom:12px;">Parent task: <strong>${esc(t.title)}</strong></p>
@@ -7209,13 +7694,19 @@ function openSubtaskModal(taskId, subId = null) {
           ${s ? `<button type="button" class="btn btn-sm" onclick="openMoveSubtaskModal('${taskId}','${s.id}')" title="Promote this subtask into a task under any project">📁 Move to Project</button>` : ''}
         </div>
         <div style="display:flex;gap:8px;">
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          <button type="button" class="btn" onclick="closeModal()" title="Changes are auto-saved — click to close">Close</button>
           <button type="submit" class="btn btn-primary">Save Subtask</button>
         </div>
       </div>
     </form>
   `);
   initRichEditorTableSupport('stDesc');
+  initModalAutosave({
+    type: 'subtask',
+    entityId: s ? s.id : '',
+    parentTaskId: taskId,
+    editorId: 'stDesc'
+  });
 }
 
 function saveSubtaskForm(e, taskId, subId) {
@@ -7223,6 +7714,8 @@ function saveSubtaskForm(e, taskId, subId) {
   const t = getTask(taskId);
   if (!t) return;
   if (!t.subtasks) t.subtasks = [];
+  const cleanPassedSubId = (typeof subId === 'string') ? subId.trim() : '';
+  const resolvedSubId = cleanPassedSubId || getActiveModalAutosaveId('subtask');
   const payload = {
     title: document.getElementById('stTitle').value.trim(),
     assignee: (document.getElementById('stAssignee')?.value || '').trim(),
@@ -7234,11 +7727,10 @@ function saveSubtaskForm(e, taskId, subId) {
     estimatedHours: Number(document.getElementById('stEstHours').value || 0),
     blockedByTaskId: document.getElementById('stBlockedBy')?.value || ''
   };
-  if (subId) {
-    const existing = t.subtasks.find(x => x.id === subId);
-    const wasDone = existing.status === 'Done';
+  const existing = resolvedSubId ? t.subtasks.find(x => x.id === resolvedSubId) : null;
+  if (existing) {
     Object.assign(existing, payload);
-    showToast('Subtask updated');
+    showToast(cleanPassedSubId ? 'Subtask updated' : 'Subtask added');
   } else {
     const createdSub = { id: uid('sub'), ...payload };
     t.subtasks.push(createdSub);
@@ -7248,7 +7740,7 @@ function saveSubtaskForm(e, taskId, subId) {
   orderTaskSubtasks(t);
   syncCalendarContainerStatus(t);
   saveState();
-  closeModal();
+  closeModal({ skipAutosave: true, skipRender: true });
   render();
 }
 
@@ -7908,8 +8400,10 @@ async function ensureNotesReady() {
       state.notesMeta = sortNotesMetaList(metas);
       notesStoreLoaded = true;
 
+      const hadRecoveredNote = await recoverPendingAutosavedNoteIfAny();
+
       if (isMiniSearchAvailable()) {
-        if (snap && snap.indexJson && snap.docCount === state.notesMeta.length) {
+        if (!hadRecoveredNote && snap && snap.indexJson && snap.docCount === state.notesMeta.length) {
           try {
             notesMiniSearch = window.MiniSearch.loadJSON(snap.indexJson, MINISEARCH_OPTIONS);
           } catch (loadErr) {
@@ -8522,7 +9016,10 @@ async function openNoteModal(noteId = null) {
 
   openModal(`
     <div class="modal-header">
-      <h3>${meta ? 'Edit Note' : 'New Note'}</h3>
+      <div class="modal-header-title-wrap">
+        <h3>${meta ? 'Edit Note' : 'New Note'}</h3>
+        <span id="modalAutosaveStatus" class="autosave-status-pill" title="Note changes are automatically saved while this window is open">Auto-save on</span>
+      </div>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
     <form class="note-modal-form" onsubmit="saveNoteForm(event, '${meta ? meta.id : ''}')">
@@ -8579,7 +9076,7 @@ async function openNoteModal(noteId = null) {
           <button type="button" class="btn" onclick="exportNoteToPdf('${meta ? meta.id : ''}')" title="Print or Save this note as a PDF">🖨️ Export PDF</button>
         </div>
         <div style="display:flex;gap:8px;">
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          <button type="button" class="btn" onclick="closeModal()" title="Changes are auto-saved — click to close">Close</button>
           <button type="submit" class="btn btn-primary">Save Note</button>
         </div>
       </div>
@@ -8595,10 +9092,17 @@ async function openNoteModal(noteId = null) {
     if (counter) counter.textContent = hitCount > 0 ? `(${hitCount} in body)` : '(matched in title/tags)';
     if (hitCount > 0) jumpToNextNoteModalMatch();
   }
+
+  initModalAutosave({
+    type: 'note',
+    entityId: meta ? meta.id : '',
+    editorId: 'nBody'
+  });
 }
 
 function exportNoteToPdf(noteId = '') {
-  const existing = noteId ? (state.notesMeta || []).find(x => x.id === noteId) : null;
+  const resolvedId = noteId || getActiveModalAutosaveId('note');
+  const existing = resolvedId ? (state.notesMeta || []).find(x => x.id === resolvedId) : null;
   const title = (document.getElementById('nTitle')?.value || existing?.title || 'Untitled Note').trim() || 'Untitled Note';
   const bodyHtml = sanitizeNoteHtml(document.getElementById('nBody')?.innerHTML ?? existing?.body ?? '');
   const projId = document.getElementById('nProject')?.value ?? existing?.projectId ?? '';
@@ -10298,13 +10802,15 @@ function formatNote(type) {
 async function saveNoteForm(e, noteId) {
   e.preventDefault();
   await ensureNotesReady();
+  const cleanPassedId = (typeof noteId === 'string') ? noteId.trim() : '';
+  const resolvedId = cleanPassedId || getActiveModalAutosaveId('note');
   const manualTags = document.getElementById('nTags').value
     .split(',')
     .map(x => x.trim().replace(/^#+/, '').toLowerCase())
     .filter(Boolean);
   const draftTitle = document.getElementById('nTitle').value.trim();
   const draftBody = sanitizeNoteHtml(document.getElementById('nBody').innerHTML);
-  const existingMeta = noteId ? (state.notesMeta || []).find(x => x.id === noteId) : null;
+  const existingMeta = resolvedId ? (state.notesMeta || []).find(x => x.id === resolvedId) : null;
   const nowIso = new Date().toISOString();
 
   const rec = buildNoteRecords({
@@ -10322,7 +10828,7 @@ async function saveNoteForm(e, noteId) {
   if (existingMeta) {
     Object.assign(existingMeta, rec.meta);
     sortNotesMetaList(state.notesMeta);
-    showToast('Note updated');
+    showToast(cleanPassedId ? 'Note updated' : 'Note saved');
   } else {
     state.notesMeta.unshift(rec.meta);
     showToast('Note saved');
@@ -10330,23 +10836,32 @@ async function saveNoteForm(e, noteId) {
   cacheNoteBody(rec.body);
   upsertNoteInSearchIndex(rec.searchDoc);
 
+  try { localStorage.removeItem(NOTE_AUTOSAVE_RECOVERY_KEY); } catch (err) {}
   idbPutNoteRecord(rec.meta, rec.body).catch(err => {
     console.warn('Failed writing note to IndexedDB:', err);
     alert('Warning: Browser storage could not save this note. Try exporting a backup.');
   });
 
-  closeModal();
+  closeModal({ skipAutosave: true, skipRender: true });
   render();
 }
 
 async function deleteNote(id) {
   if (!confirm('Delete this note?')) return;
   await ensureNotesReady();
-  state.notesMeta = (state.notesMeta || []).filter(n => n.id !== id);
-  notesBodyCache.delete(id);
-  removeNoteFromSearchIndex(id);
-  idbDeleteNoteRecord(id).catch(err => console.warn('Failed deleting note from IndexedDB:', err));
-  closeModal();
+  const targetId = id || getActiveModalAutosaveId('note');
+  if (!targetId) return;
+  state.notesMeta = (state.notesMeta || []).filter(n => n.id !== targetId);
+  notesBodyCache.delete(targetId);
+  removeNoteFromSearchIndex(targetId);
+  try {
+    const curRaw = localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+    if (curRaw && JSON.parse(curRaw)?.id === targetId) {
+      localStorage.removeItem(NOTE_AUTOSAVE_RECOVERY_KEY);
+    }
+  } catch (e) {}
+  idbDeleteNoteRecord(targetId).catch(err => console.warn('Failed deleting note from IndexedDB:', err));
+  closeModal({ skipAutosave: true, skipRender: true });
   render();
   showToast('Note deleted');
 }
@@ -16189,7 +16704,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.79';
+const CADENCE_VERSION = 'v1.80';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
@@ -16207,6 +16722,11 @@ function syncVersionLabels() {
   initTheme();
   getSavedTodoDetailWidth();
   await loadState();
+  try {
+    if (localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY)) {
+      await ensureNotesReady();
+    }
+  } catch (e) {}
   updateTodayBadge();
   updateTimerUI();
   updateReminderButtonUI();
