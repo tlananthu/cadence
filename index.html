@@ -854,6 +854,55 @@
     border-color: var(--primary);
     color: var(--primary);
   }
+  .rte-url-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    vertical-align: baseline;
+  }
+  .rte-inline-url {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-all;
+  }
+  .rte-inline-url:hover {
+    color: var(--primary-hover);
+  }
+  .rte-url-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    vertical-align: middle;
+    line-height: 1;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .rte-url-copy-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .rte-url-copy-btn.copied {
+    border-color: var(--success);
+    color: var(--success);
+    background: var(--success-soft);
+  }
+  .rte-url-copy-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+    pointer-events: none;
+  }
   .rte-editor h3 { margin: 8px 0 4px; font-size: 1.05rem; }
   .rte-editor table, .rte-rendered table, .note-body table {
     width: 100%;
@@ -2969,7 +3018,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.78</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.79</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3006,7 +3055,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.78 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.79 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3746,7 +3795,7 @@ function sanitizeNoteHtml(html) {
     for (let i = node.childNodes.length - 1; i >= 0; i--) {
       const child = node.childNodes[i];
       if (child.nodeType === 1) {
-        if (dropCompletely.has(child.tagName) || (child.classList && child.classList.contains('rte-code-copy-btn'))) {
+        if (dropCompletely.has(child.tagName) || (child.classList && (child.classList.contains('rte-code-copy-btn') || child.classList.contains('rte-url-copy-btn')))) {
           node.removeChild(child);
         } else if (!allowed.has(child.tagName)) {
           const text = document.createTextNode(child.textContent);
@@ -3790,12 +3839,157 @@ function attachCodeCopyButtons(containerEl) {
   });
 }
 
+const RTE_COPY_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const RTE_CHECK_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+function splitTrailingUrlPunctuation(rawUrl) {
+  let url = String(rawUrl || '');
+  let trailing = '';
+  while (url.length > 0) {
+    const ch = url[url.length - 1];
+    if ('.,;:!?\'"'.includes(ch)) {
+      trailing = ch + trailing;
+      url = url.slice(0, -1);
+      continue;
+    }
+    if (ch === ')' || ch === ']' || ch === '}') {
+      const openCh = ch === ')' ? '(' : (ch === ']' ? '[' : '{');
+      const opens = (url.split(openCh).length - 1);
+      const closes = (url.split(ch).length - 1);
+      if (closes > opens) {
+        trailing = ch + trailing;
+        url = url.slice(0, -1);
+        continue;
+      }
+    }
+    break;
+  }
+  return { url, trailing };
+}
+
+function attachUrlCopyButtons(containerEl) {
+  if (!containerEl) return;
+  const skipTags = new Set(['PRE', 'CODE', 'A', 'BUTTON', 'SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA']);
+  const urlRe = /(?:https?:\/\/[^\s<>"'`]+|\bwww\.[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"'`]*)?)/gi;
+
+  const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !/(?:https?:\/\/|www\.)/i.test(node.nodeValue)) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      let p = node.parentNode;
+      while (p && p !== containerEl) {
+        if (p.nodeType === 1 && skipTags.has(p.tagName)) return NodeFilter.FILTER_REJECT;
+        p = p.parentNode;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+
+  const textNodes = [];
+  let cur;
+  while ((cur = walker.nextNode())) textNodes.push(cur);
+
+  textNodes.forEach(node => {
+    const text = node.nodeValue;
+    urlRe.lastIndex = 0;
+    let match;
+    let lastIdx = 0;
+    let changed = false;
+    const frag = document.createDocumentFragment();
+
+    while ((match = urlRe.exec(text)) !== null) {
+      const rawMatch = match[0];
+      const startIdx = match.index;
+      // Avoid matching embedded substrings like "foo@www.bar.com" or "abcwww.bar.com"
+      if (/^www\./i.test(rawMatch) && startIdx > 0 && /[a-z0-9@._-]/i.test(text[startIdx - 1])) {
+        continue;
+      }
+      const { url, trailing } = splitTrailingUrlPunctuation(rawMatch);
+      if (!url || (/^https?:\/\/$/i.test(url))) continue;
+
+      if (startIdx > lastIdx) {
+        frag.appendChild(document.createTextNode(text.slice(lastIdx, startIdx)));
+      }
+
+      const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      const wrap = document.createElement('span');
+      wrap.className = 'rte-url-wrap';
+
+      const link = document.createElement('a');
+      link.className = 'rte-inline-url';
+      link.setAttribute('href', href);
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+      link.setAttribute('onclick', 'event.stopPropagation()');
+      link.textContent = url;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rte-url-copy-btn';
+      btn.setAttribute('data-copy-url', url);
+      btn.setAttribute('onclick', 'copyInlineUrl(event, this)');
+      btn.setAttribute('title', `Copy URL: ${url}`);
+      btn.setAttribute('aria-label', 'Copy URL');
+      btn.innerHTML = RTE_COPY_ICON_SVG;
+
+      wrap.appendChild(link);
+      wrap.appendChild(btn);
+      frag.appendChild(wrap);
+
+      if (trailing) {
+        frag.appendChild(document.createTextNode(trailing));
+      }
+
+      lastIdx = startIdx + rawMatch.length;
+      changed = true;
+    }
+
+    if (changed) {
+      if (lastIdx < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+      }
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    }
+  });
+}
+
+function copyInlineUrl(event, btn) {
+  if (event) { event.preventDefault(); event.stopPropagation(); }
+  if (!btn) return;
+  const url = btn.getAttribute('data-copy-url') || '';
+  if (!url) return;
+  const done = () => {
+    btn.classList.add('copied');
+    btn.innerHTML = RTE_CHECK_ICON_SVG;
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = RTE_COPY_ICON_SVG;
+    }, 1400);
+    showToast('URL copied');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(() => {
+      fallbackCopyText(url);
+      done();
+    });
+  } else {
+    fallbackCopyText(url);
+    done();
+  }
+}
+
 function renderRichHtmlForDisplay(html) {
   const sanitized = sanitizeNoteHtml(html);
-  if (!sanitized || !/<pre[\s>]/i.test(sanitized)) return sanitized;
+  if (!sanitized) return '';
+  const hasPre = /<pre[\s>]/i.test(sanitized);
+  const hasUrl = /(?:https?:\/\/|www\.)/i.test(sanitized);
+  if (!hasPre && !hasUrl) return sanitized;
   const container = document.createElement('div');
   container.innerHTML = sanitized;
-  attachCodeCopyButtons(container);
+  if (hasPre) attachCodeCopyButtons(container);
+  if (hasUrl) attachUrlCopyButtons(container);
   return container.innerHTML;
 }
 
@@ -15995,7 +16189,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.78';
+const CADENCE_VERSION = 'v1.79';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
