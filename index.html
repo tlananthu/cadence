@@ -3173,7 +3173,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.83</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.84</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3210,7 +3210,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.83 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.84 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -14413,6 +14413,7 @@ function openIcsEventModal(eventId) {
 
 function deleteIcsEvent(id) {
   state.calendarEvents = (state.calendarEvents || []).filter(x => x.id !== id);
+  state.timeEntries = state.timeEntries.filter(entry => entry.calendarEventId !== id);
   saveState();
   closeModal();
   render();
@@ -15588,7 +15589,7 @@ let lastFetchedIcsCache = { url: '', text: '', fetchedAt: 0 };
 
 async function fetchCalendarIcsText(calUrl, proxyUrl, { forceRefresh = false } = {}) {
   const now = Date.now();
-  if (!forceRefresh && lastFetchedIcsCache.url === calUrl && lastFetchedIcsCache.text && (now - lastFetchedIcsCache.fetchedAt) < 60000) {
+  if (!forceRefresh && lastFetchedIcsCache.url === calUrl && lastFetchedIcsCache.text && (now - lastFetchedIcsCache.fetchedAt) < 10000) {
     return { icsText: lastFetchedIcsCache.text, fromCache: true };
   }
 
@@ -15819,6 +15820,8 @@ function expandRRuleOccurrences(startObj, durationMs, rruleStr, maxHorizonObj) {
   return occurrences;
 }
 
+const ICS_RRULE_HORIZON_DAYS = 90;
+
 function parseIcsEventsFromText(rawText) {
   const text = String(rawText || '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, ''); // unfold lines
   const vtzMap = parseVTimezones(text);
@@ -15827,10 +15830,11 @@ function parseIcsEventsFromText(rawText) {
   const blocks = text.split('BEGIN:VEVENT').slice(1);
 
   const horizon = new Date();
-  horizon.setDate(horizon.getDate() + 60);
+  horizon.setDate(horizon.getDate() + ICS_RRULE_HORIZON_DAYS);
 
   const parsedEvents = [];
   let skippedAllDay = 0;
+  let skippedCancelled = 0;
 
   // First pass: collect excluded dates (EXDATE) per UID and overridden instances (RECURRENCE-ID)
   const exdatesByUid = {};
@@ -15876,6 +15880,12 @@ function parseIcsEventsFromText(rawText) {
       const match = body.match(re);
       return match ? match[1].trim().replace(/\\n/g, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';') : '';
     };
+
+    // Skip events marked CANCELLED in the calendar feed (including cancelled RECURRENCE-ID overrides)
+    if (getField('STATUS').toUpperCase() === 'CANCELLED') {
+      skippedCancelled++;
+      return;
+    }
 
     const rawStartLine = (body.match(/^DTSTART[^\r\n]*/m) || [''])[0];
     const rawEndLine = (body.match(/^DTEND[^\r\n]*/m) || [''])[0];
@@ -15937,7 +15947,17 @@ function parseIcsEventsFromText(rawText) {
     }
   });
 
-  return { events: parsedEvents, skippedAllDay };
+  return { events: parsedEvents, skippedAllDay, skippedCancelled };
+}
+
+function hasAnyImportedCalendarItems() {
+  if ((state.calendarEvents || []).length > 0) return true;
+  for (const t of state.tasks) {
+    if (t.icsUid) return true;
+    if (isCalendarContainerTask(t) && (t.subtasks || []).length > 0) return true;
+    if ((t.subtasks || []).some(s => Boolean(s.icsUid))) return true;
+  }
+  return false;
 }
 
 function processIcsText(rawText) {
@@ -15945,7 +15965,7 @@ function processIcsText(rawText) {
   pendingIcsEvents = events;
   pendingIcsSkippedAllDay = skippedAllDay;
 
-  if (pendingIcsEvents.length === 0) {
+  if (pendingIcsEvents.length === 0 && !hasAnyImportedCalendarItems()) {
     alert(pendingIcsSkippedAllDay > 0
       ? `Only all-day events (${pendingIcsSkippedAllDay}) were found in this .ics file, so nothing was imported.`
       : 'No timed calendar events were found in that .ics file.');
@@ -15953,6 +15973,80 @@ function processIcsText(rawText) {
   }
 
   openIcsImportFilterModal();
+}
+
+function getIcsPruneRangeForMode(mode, customStart = '', customEnd = '') {
+  const today = todayStr();
+  const maxHorizon = addDaysStr(ICS_RRULE_HORIZON_DAYS);
+  if (mode === 'today') {
+    return { start: today, end: today, preservePastLogged: false };
+  }
+  if (mode === 'upcoming') {
+    return { start: today, end: maxHorizon, preservePastLogged: false };
+  }
+  if (mode === 'recent90') {
+    return { start: addDaysStr(-30), end: maxHorizon, preservePastLogged: true };
+  }
+  if (mode === 'custom') {
+    return { start: customStart || '', end: customEnd || maxHorizon, preservePastLogged: false };
+  }
+  // 'all'
+  return { start: '', end: maxHorizon, preservePastLogged: true };
+}
+
+function isDateInPruneRange(dateStr, range) {
+  if (!dateStr || !range) return false;
+  if (range.start && dateStr < range.start) return false;
+  if (range.end && dateStr > range.end) return false;
+  return true;
+}
+
+function findPrunableIcsItems(syncedSessionIds, syncedSubtaskKeys, syncedTaskIds, pruneRange) {
+  const today = todayStr();
+  const preservePastLogged = Boolean(pruneRange && pruneRange.preservePastLogged);
+  const sessionsToRemove = [];
+  const subtasksToRemove = []; // { parent, sub }
+  const legacyTasksToRemove = [];
+
+  (state.calendarEvents || []).forEach(ev => {
+    if (syncedSessionIds.has(ev.id)) return;
+    if (!isDateInPruneRange(ev.date, pruneRange)) return;
+    if (preservePastLogged && ev.date < today) {
+      const hasLogged = ev.status === 'Done' || getCalendarSessionMatchingTimeEntries(ev, [ev.date]).length > 0;
+      if (hasLogged) return;
+    }
+    sessionsToRemove.push(ev);
+  });
+
+  state.tasks.forEach(t => {
+    const isContainer = isCalendarContainerTask(t);
+    if (!isContainer && t.icsUid && !syncedTaskIds.has(t.id) && isDateInPruneRange(t.plannedDate, pruneRange)) {
+      let skip = false;
+      if (preservePastLogged && t.plannedDate < today) {
+        skip = t.status === 'Done' || getCalendarItemMatchingTimeEntries(t.id, null, [t.plannedDate]).length > 0;
+      }
+      if (!skip) legacyTasksToRemove.push(t);
+    }
+
+    (t.subtasks || []).forEach(s => {
+      const isCalSub = Boolean(s.icsUid || isContainer);
+      if (!isCalSub) return;
+      if (syncedSubtaskKeys.has(`${t.id}::${s.id}`)) return;
+      if (!isDateInPruneRange(s.plannedDate, pruneRange)) return;
+      if (preservePastLogged && s.plannedDate < today) {
+        const hasLogged = s.status === 'Done' || getCalendarItemMatchingTimeEntries(t.id, s.id, [s.plannedDate]).length > 0;
+        if (hasLogged) return;
+      }
+      subtasksToRemove.push({ parent: t, sub: s });
+    });
+  });
+
+  return {
+    sessionsToRemove,
+    subtasksToRemove,
+    legacyTasksToRemove,
+    totalCount: sessionsToRemove.length + subtasksToRemove.length + legacyTasksToRemove.length
+  };
 }
 
 function getFilteredPendingIcs() {
@@ -16020,12 +16114,19 @@ function getCalendarSessionMatchingTimeEntries(sessionEv, datesList) {
 }
 
 function updateIcsFilterPreview() {
-  const mode = document.getElementById('icsFilterMode')?.value;
+  const mode = document.getElementById('icsFilterMode')?.value || 'today';
+  const start = document.getElementById('icsStart')?.value || '';
+  const end = document.getElementById('icsEnd')?.value || '';
+  const removeDeleted = document.getElementById('icsRemoveDeleted')?.checked !== false;
   const customWrap = document.getElementById('icsCustomDates');
   if (customWrap) customWrap.style.display = mode === 'custom' ? 'grid' : 'none';
   const chosen = getFilteredPendingIcs();
   let newCnt = 0, updCnt = 0, durChangedCnt = 0, willUntickCnt = 0, taskLinkedCnt = 0;
   const taskMatchCache = new Map();
+  const matchedSessionIds = new Set();
+  const matchedSubtaskKeys = new Set();
+  const matchedTaskIds = new Set();
+
   chosen.forEach(ev => {
     const matchedProj = matchProjectByTitlePrefix(ev.title);
     if (matchedProj && matchTaskForCalendarEvent(ev.title, matchedProj, taskMatchCache)) {
@@ -16034,6 +16135,13 @@ function updateIcsFilterPreview() {
     const existing = findExistingIcsItem(ev.icsUid, ev.title, ev.date);
     if (existing) {
       updCnt++;
+      if (existing.isCalendarSession) {
+        matchedSessionIds.add(existing.item.id);
+      } else if (existing.isSubtask && existing.parent) {
+        matchedSubtaskKeys.add(`${existing.parent.id}::${existing.item.id}`);
+      } else {
+        matchedTaskIds.add(existing.item.id);
+      }
       if (hasCalendarDurationChanged(existing.item, ev)) {
         durChangedCnt++;
         const loggedMatches = existing.isCalendarSession
@@ -16051,13 +16159,21 @@ function updateIcsFilterPreview() {
       newCnt++;
     }
   });
+
+  let removeCnt = 0;
+  if (removeDeleted) {
+    const pruneRange = getIcsPruneRangeForMode(mode, start, end);
+    removeCnt = findPrunableIcsItems(matchedSessionIds, matchedSubtaskKeys, matchedTaskIds, pruneRange).totalCount;
+  }
+
   const lbl = document.getElementById('icsMatchCount');
   if (lbl) {
     const taskNote = taskLinkedCnt > 0 ? `; ${taskLinkedCnt} matched to existing tasks` : '';
     const durNote = durChangedCnt > 0
       ? `; ${durChangedCnt} duration changed${willUntickCnt > 0 ? ` — ${willUntickCnt} will be unticked` : ''}`
       : '';
-    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated${taskNote}${durNote})`;
+    const delNote = removeCnt > 0 ? `; ${removeCnt} deleted from calendar will be removed` : '';
+    lbl.textContent = `${chosen.length} of ${pendingIcsEvents.length} events selected (${newCnt} new, ${updCnt} existing will be updated${taskNote}${durNote}${delNote})`;
   }
 }
 
@@ -16070,7 +16186,7 @@ function openIcsImportFilterModal() {
     <p class="field-hint" style="margin-bottom:12px;">
       Found <strong>${pendingIcsEvents.length}</strong> timed event(s) in your .ics file${pendingIcsSkippedAllDay > 0 ? ` (<strong>${pendingIcsSkippedAllDay}</strong> all-day event(s) automatically ignored)` : ''}.
       All times are automatically converted to your browser's current timezone: <strong>${esc(getBrowserTimeZoneName())}</strong>.
-      Previously imported events will be <strong>updated</strong> with the latest date, time, and duration (even if moved to a project). If a calendar event's duration has changed, it will be <strong>unticked</strong> on the calendar (and its logged time removed) to reflect the updated schedule.
+      Previously imported events will be <strong>updated</strong> with the latest date, time, and duration, and events <strong>deleted from your calendar</strong> in the selected date range will be removed from Cadence. If a calendar event's duration has changed, it will be <strong>unticked</strong> on the calendar (and its logged time removed) to reflect the updated schedule.
     </p>
     <form onsubmit="executeFilteredIcsImport(event)">
       <div class="form-group">
@@ -16093,6 +16209,12 @@ function openIcsImportFilterModal() {
           <input type="date" id="icsEnd" value="${addDaysStr(60)}" onchange="updateIcsFilterPreview()" />
         </div>
       </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;">
+          <input type="checkbox" id="icsRemoveDeleted" checked onchange="updateIcsFilterPreview()" />
+          Remove Cadence calendar events in this date range that were deleted from the calendar
+        </label>
+      </div>
       <div class="form-group">
         <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;">
           <input type="checkbox" id="icsTrimDesc" checked />
@@ -16102,14 +16224,14 @@ function openIcsImportFilterModal() {
       <div id="icsMatchCount" style="font-size:0.86rem;font-weight:700;color:var(--primary);margin-bottom:10px;"></div>
       <div class="modal-footer">
         <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary">Import & Update Events</button>
+        <button type="submit" class="btn btn-primary">Import & Sync Events</button>
       </div>
     </form>
   `);
   updateIcsFilterPreview();
 }
 
-function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
+function applyImportedIcsEvents(chosen, { trimDesc = true, pruneMissing = false, pruneRange = null } = {}) {
   let fallbackInboxTask = null;
   let added = 0;
   let updated = 0;
@@ -16117,8 +16239,13 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
   let unticked = 0;
   let autoAssigned = 0;
   let matchedToTask = 0;
+  let removed = 0;
+  let removedTimeEntries = 0;
   const touchedContainers = new Set();
   const taskMatchCache = new Map();
+  const syncedSessionIds = new Set();
+  const syncedSubtaskKeys = new Set();
+  const syncedTaskIds = new Set();
   if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
 
   (chosen || []).forEach(ev => {
@@ -16135,6 +16262,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
 
       // Case A: Already stored as a Task-linked Calendar Session in state.calendarEvents
       if (existing.isCalendarSession) {
+        syncedSessionIds.add(target.id);
         const prevDate = target.date || '';
         const durationChanged = hasCalendarDurationChanged(target, ev);
         const relinkedTask = Boolean(taskMatch && taskMatch.task.id !== target.linkedTaskId);
@@ -16231,7 +16359,8 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
       // If sitting inside an Imported Calendar Events container and now matches a real task, promote to a task-linked calendar session!
       let movedToTarget = false;
       if (taskMatch && existing.isSubtask && existing.parent && isCalendarContainerTask(existing.parent)) {
-        promoteCalendarSubtaskToTaskSession(existing.parent, target, taskMatch.task, taskMatch.mode, taskMatch.score);
+        const promotedSession = promoteCalendarSubtaskToTaskSession(existing.parent, target, taskMatch.task, taskMatch.mode, taskMatch.score);
+        if (promotedSession) syncedSessionIds.add(promotedSession.id);
         touchedContainers.add(existing.parent);
         matchedToTask++;
         movedToTarget = true;
@@ -16246,11 +16375,18 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
         // Auto-move from generic Calendar inbox or mis-filed project container to the unambiguous matched project
         const destTask = moveCalendarSubtaskToProjectContainer(existing.parent, target, matchedProj.id);
         if (destTask) {
+          syncedSubtaskKeys.add(`${destTask.id}::${target.id}`);
           touchedContainers.add(existing.parent);
           touchedContainers.add(destTask);
           autoAssigned++;
           movedToTarget = true;
+        } else {
+          syncedSubtaskKeys.add(`${existing.parent.id}::${target.id}`);
         }
+      } else if (existing.isSubtask && existing.parent) {
+        syncedSubtaskKeys.add(`${existing.parent.id}::${target.id}`);
+      } else {
+        syncedTaskIds.add(target.id);
       }
 
       if (fieldsChanged || movedToTarget) updated++;
@@ -16261,7 +16397,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
     // New calendar event: if it matches an existing task (exact or fuzzy) under the prefixed project,
     // link directly to the task instead of adding under "Imported Calendar Events"
     if (taskMatch) {
-      state.calendarEvents.push({
+      const newSession = {
         id: uid('cal'),
         icsUid: ev.icsUid || '',
         title: ev.title,
@@ -16274,7 +16410,9 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
         matchedMode: taskMatch.mode,
         matchedScore: taskMatch.score,
         status: 'To do'
-      });
+      };
+      state.calendarEvents.push(newSession);
+      syncedSessionIds.add(newSession.id);
       matchedToTask++;
       added++;
       return;
@@ -16289,7 +16427,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
       destTask = fallbackInboxTask;
     }
 
-    destTask.subtasks.push({
+    const newSub = {
       id: uid('sub'),
       title: ev.title,
       description: desc,
@@ -16300,17 +16438,88 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
       plannedStartTime: ev.startTime,
       estimatedHours: ev.estimatedHours,
       icsUid: ev.icsUid
-    });
+    };
+    destTask.subtasks.push(newSub);
+    syncedSubtaskKeys.add(`${destTask.id}::${newSub.id}`);
     touchedContainers.add(destTask);
     added++;
   });
+
+  // Prune previously imported calendar events in pruneRange that were deleted from the calendar feed
+  if (pruneMissing && pruneRange) {
+    const prunable = findPrunableIcsItems(syncedSessionIds, syncedSubtaskKeys, syncedTaskIds, pruneRange);
+
+    if (prunable.sessionsToRemove.length > 0) {
+      const dropSessionIds = new Set();
+      const dropTimeIds = new Set();
+      prunable.sessionsToRemove.forEach(ev => {
+        dropSessionIds.add(ev.id);
+        getCalendarSessionMatchingTimeEntries(ev, [ev.date]).forEach(entry => dropTimeIds.add(entry.id));
+      });
+      state.calendarEvents = (state.calendarEvents || []).filter(ev => !dropSessionIds.has(ev.id));
+      if (dropTimeIds.size > 0) {
+        const beforeTe = state.timeEntries.length;
+        state.timeEntries = state.timeEntries.filter(entry => !dropTimeIds.has(entry.id));
+        removedTimeEntries += (beforeTe - state.timeEntries.length);
+      }
+      removed += prunable.sessionsToRemove.length;
+    }
+
+    if (prunable.subtasksToRemove.length > 0) {
+      const dropSubIdsByParent = new Map();
+      const dropTimeIds = new Set();
+      prunable.subtasksToRemove.forEach(({ parent, sub }) => {
+        if (!dropSubIdsByParent.has(parent.id)) dropSubIdsByParent.set(parent.id, new Set());
+        dropSubIdsByParent.get(parent.id).add(sub.id);
+        if (state.activeTimer && state.activeTimer.taskId === parent.id && state.activeTimer.subtaskId === sub.id) {
+          state.activeTimer = null;
+          updateTimerUI();
+        }
+        getCalendarItemMatchingTimeEntries(parent.id, sub.id, [sub.plannedDate]).forEach(entry => dropTimeIds.add(entry.id));
+      });
+      dropSubIdsByParent.forEach((subIdSet, parentId) => {
+        const parentTask = getTask(parentId);
+        if (!parentTask) return;
+        const beforeLen = (parentTask.subtasks || []).length;
+        parentTask.subtasks = (parentTask.subtasks || []).filter(s => !subIdSet.has(s.id));
+        removed += (beforeLen - parentTask.subtasks.length);
+        touchedContainers.add(parentTask);
+      });
+      if (dropTimeIds.size > 0) {
+        const beforeTe = state.timeEntries.length;
+        state.timeEntries = state.timeEntries.filter(entry => !dropTimeIds.has(entry.id));
+        removedTimeEntries += (beforeTe - state.timeEntries.length);
+      }
+    }
+
+    if (prunable.legacyTasksToRemove.length > 0) {
+      const dropTaskIds = new Set();
+      const dropTimeIds = new Set();
+      prunable.legacyTasksToRemove.forEach(t => {
+        dropTaskIds.add(t.id);
+        if (state.activeTimer && state.activeTimer.taskId === t.id) {
+          state.activeTimer = null;
+          updateTimerUI();
+        }
+        getCalendarItemMatchingTimeEntries(t.id, null, [t.plannedDate]).forEach(entry => dropTimeIds.add(entry.id));
+      });
+      const beforeTasks = state.tasks.length;
+      state.tasks = state.tasks.filter(t => !dropTaskIds.has(t.id));
+      removed += (beforeTasks - state.tasks.length);
+      if (dropTimeIds.size > 0) {
+        const beforeTe = state.timeEntries.length;
+        state.timeEntries = state.timeEntries.filter(entry => !dropTimeIds.has(entry.id));
+        removedTimeEntries += (beforeTe - state.timeEntries.length);
+      }
+    }
+  }
 
   touchedContainers.forEach(ct => {
     orderTaskSubtasks(ct);
     syncCalendarContainerStatus(ct);
   });
 
-  const anyChanges = added > 0 || updated > 0 || unticked > 0 || autoAssigned > 0 || matchedToTask > 0;
+  const anyChanges = added > 0 || updated > 0 || unticked > 0 || autoAssigned > 0 || matchedToTask > 0 || removed > 0;
   if (anyChanges) {
     saveState();
   }
@@ -16323,24 +16532,32 @@ function applyImportedIcsEvents(chosen, { trimDesc = true } = {}) {
     unticked,
     autoAssigned,
     matchedToTask,
+    removed,
+    removedTimeEntries,
     anyChanges
   };
 }
 
 function executeFilteredIcsImport(e) {
   e.preventDefault();
+  const mode = document.getElementById('icsFilterMode')?.value || 'today';
+  const start = document.getElementById('icsStart')?.value || '';
+  const end = document.getElementById('icsEnd')?.value || '';
   const chosen = getFilteredPendingIcs();
   const trimDesc = document.getElementById('icsTrimDesc')?.checked;
-  const result = applyImportedIcsEvents(chosen, { trimDesc });
+  const pruneMissing = document.getElementById('icsRemoveDeleted')?.checked !== false;
+  const pruneRange = pruneMissing ? getIcsPruneRangeForMode(mode, start, end) : null;
+  const result = applyImportedIcsEvents(chosen, { trimDesc, pruneMissing, pruneRange });
 
   pendingIcsEvents = [];
   closeModal();
 
-  if (result.total > 0) {
+  if (result.total > 0 || result.removed > 0) {
     render();
     const parts = [];
     if (result.added > 0) parts.push(`${result.added} new`);
     if (result.updated > 0) parts.push(`${result.updated} updated`);
+    if (result.removed > 0) parts.push(`${result.removed} removed (deleted from calendar)`);
     if (result.unchanged > 0) parts.push(`${result.unchanged} unchanged`);
     if (result.unticked > 0) parts.push(`${result.unticked} unticked (duration changed)`);
     if (result.matchedToTask > 0) parts.push(`${result.matchedToTask} linked directly to tasks`);
@@ -16464,10 +16681,14 @@ async function runHourlyCalendarAutoSync(hourKey = '') {
     const { icsText } = await fetchCalendarIcsText(calUrl, proxyUrl, { forceRefresh: true });
     const parsed = parseIcsEventsFromText(icsText);
     const todayEvents = parsed.events.filter(ev => ev.date === today);
-    const res = applyImportedIcsEvents(todayEvents, { trimDesc: true });
+    const res = applyImportedIcsEvents(todayEvents, {
+      trimDesc: true,
+      pruneMissing: true,
+      pruneRange: { start: today, end: today, preservePastLogged: false }
+    });
 
     let summary = '';
-    if (res.total === 0) {
+    if (res.total === 0 && res.removed === 0) {
       summary = 'No timed events for today';
     } else if (!res.anyChanges) {
       summary = `${res.total} event${res.total === 1 ? '' : 's'} for today already up to date`;
@@ -16475,6 +16696,7 @@ async function runHourlyCalendarAutoSync(hourKey = '') {
       const parts = [];
       if (res.added > 0) parts.push(`${res.added} new`);
       if (res.updated > 0) parts.push(`${res.updated} updated`);
+      if (res.removed > 0) parts.push(`${res.removed} removed`);
       if (res.unticked > 0) parts.push(`${res.unticked} unticked`);
       if (res.matchedToTask > 0) parts.push(`${res.matchedToTask} linked to tasks`);
       if (res.autoAssigned > 0) parts.push(`${res.autoAssigned} auto-assigned`);
@@ -17083,7 +17305,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.83';
+const CADENCE_VERSION = 'v1.84';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
