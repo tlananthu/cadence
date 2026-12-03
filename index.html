@@ -903,6 +903,39 @@
     display: block;
     pointer-events: none;
   }
+  .task-title-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    vertical-align: middle;
+    line-height: 1;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .task-title-copy-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .task-title-copy-btn.copied {
+    border-color: var(--success);
+    color: var(--success);
+    background: var(--success-soft);
+  }
+  .task-title-copy-btn svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+    pointer-events: none;
+  }
   .rte-editor h3 { margin: 8px 0 4px; font-size: 1.05rem; }
   .rte-editor table, .rte-rendered table, .note-body table {
     width: 100%;
@@ -3050,7 +3083,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.80</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.81</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3087,7 +3120,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.80 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.81 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -4011,6 +4044,48 @@ function copyInlineUrl(event, btn) {
     });
   } else {
     fallbackCopyText(url);
+    done();
+  }
+}
+
+function getTaskCopyLabel(taskId) {
+  const t = getTask(taskId);
+  if (!t) return '';
+  const proj = getProject(t.projectId);
+  const projName = (proj && proj.name ? proj.name : '').trim();
+  const taskTitle = (t.title || '').trim();
+  return projName ? `${projName} - ${taskTitle}` : taskTitle;
+}
+
+function renderTaskTitleCopyBtn(taskId) {
+  const label = getTaskCopyLabel(taskId);
+  if (!label) return '';
+  return `<button type="button" class="task-title-copy-btn" draggable="false" onclick="copyTaskProjectTitle(event, '${taskId}', this)" title="Copy: ${esc(label)}" aria-label="Copy project and task title">${RTE_COPY_ICON_SVG}</button>`;
+}
+
+function copyTaskProjectTitle(event, taskId, btn) {
+  if (event) { event.preventDefault(); event.stopPropagation(); }
+  const text = getTaskCopyLabel(taskId);
+  if (!text) return;
+  const done = () => {
+    if (btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = RTE_CHECK_ICON_SVG;
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = RTE_COPY_ICON_SVG;
+      }, 1400);
+    }
+    showToast(`Copied: ${text}`);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      fallbackCopyText(text);
+      done();
+    });
+  } else {
+    fallbackCopyText(text);
     done();
   }
 }
@@ -6519,6 +6594,7 @@ function renderTaskList(tasks) {
           <div class="task-title-row">
             <input type="checkbox" ${t.status === 'Done' ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleTaskDone('${t.id}')" title="Toggle Done" />
             <span class="task-title ${t.status === 'Done' ? 'done' : ''}">${esc(t.title)}</span>
+            ${renderTaskTitleCopyBtn(t.id)}
             <span class="badge ${statusBadgeClass(t.status)}">${esc(t.status)}</span>
             <span class="badge ${priorityBadgeClass(t.priority)}">${esc(t.priority)}</span>
             <span class="badge ${plannedFlag ? 'b-progress' : 'b-todo'}" title="${plannedFlag ? 'Planned task' : 'Non-planned task'}">${plannedFlag ? '🗓️ Planned' : '📋 Non-planned'}</span>
@@ -6877,7 +6953,7 @@ function renderTodoView(tasks) {
           onclick="event.stopPropagation();toggleTaskDone('${t.id}')"
           title="${isDone ? 'Mark as To do' : 'Mark as Done'}">✓</button>
         <div class="ms-todo-row-body">
-          <div class="ms-todo-row-title ${isDone ? 'done' : ''}">${esc(t.title)}</div>
+          <div class="ms-todo-row-title ${isDone ? 'done' : ''}" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>${esc(t.title)}</span>${renderTaskTitleCopyBtn(t.id)}</div>
           <div class="ms-todo-row-meta">
             <span>📁 ${esc(proj ? proj.name : 'No project')}</span>
             ${subs.length ? `<span>☑ ${doneSubs} of ${subs.length}</span>` : ''}
@@ -6925,7 +7001,7 @@ function renderTodoView(tasks) {
             onclick="toggleTaskDone('${t.id}')"
             title="${isDone ? 'Mark as To do' : 'Mark as Done'}">✓</button>
           <div style="flex:1;min-width:0;cursor:pointer;" onclick="openTaskModal('${t.id}')" title="Click to edit task">
-            <div style="font-weight:700;font-size:1rem;line-height:1.3;${isDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${esc(t.title)}</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:1rem;line-height:1.3;${isDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}"><span>${esc(t.title)}</span>${renderTaskTitleCopyBtn(t.id)}</div>
             <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
               📁 ${esc(proj ? proj.name : 'Unknown')}${stage ? ` › ${esc(stage.name)}` : ''}
             </div>
@@ -7060,8 +7136,9 @@ function renderKanban(tasks) {
               const doneSubs = subs.filter(s => s.status === 'Done').length;
               return `
                 <div class="kanban-card" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''} draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}')" onclick="openTaskModal('${t.id}')" title="Click to edit task">
-                  <div style="font-weight:700;font-size:0.88rem;margin-bottom:6px;">
-                    ${blocker ? '<span title="Blocked by ' + esc(blocker.title) + '">⚠️ </span>' : ''}${esc(t.title)}
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;font-weight:700;font-size:0.88rem;margin-bottom:6px;">
+                    <span style="min-width:0;word-break:break-word;">${blocker ? '<span title="Blocked by ' + esc(blocker.title) + '">⚠️ </span>' : ''}${esc(t.title)}</span>
+                    ${renderTaskTitleCopyBtn(t.id)}
                   </div>
                   <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
                     <span class="badge ${priorityBadgeClass(t.priority)}">${esc(t.priority)}</span>
@@ -16704,7 +16781,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.80';
+const CADENCE_VERSION = 'v1.81';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
