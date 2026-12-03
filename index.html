@@ -936,6 +936,14 @@
     display: block;
     pointer-events: none;
   }
+  .subtask-title-copy-btn {
+    width: 20px;
+    height: 20px;
+  }
+  .subtask-title-copy-btn svg {
+    width: 12px;
+    height: 12px;
+  }
   .rte-editor h3 { margin: 8px 0 4px; font-size: 1.05rem; }
   .rte-editor table, .rte-rendered table, .note-body table {
     width: 100%;
@@ -1645,6 +1653,27 @@
   }
   .cal-hours-proj-chip strong {
     font-weight: 800;
+  }
+  .cal-hours-proj-chip.is-budget-only {
+    border-style: dashed;
+    border-color: rgba(139, 92, 246, 0.5);
+    background: var(--budgeted-soft);
+    color: var(--budgeted);
+  }
+  .cal-hours-proj-chip.is-budget-only:hover {
+    border-color: var(--budgeted);
+    background: var(--budgeted-soft);
+    color: var(--budgeted);
+  }
+  .cal-day-worked-chip.is-budget-only {
+    background: var(--budgeted-soft);
+    color: var(--budgeted);
+    border-color: rgba(139, 92, 246, 0.45);
+    border-style: dashed;
+  }
+  .cal-day-worked-chip.is-budget-only:hover {
+    background: var(--budgeted);
+    color: #fff;
   }
   .cal-day-worked-chip {
     display: inline-flex;
@@ -3083,7 +3112,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.81</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.82</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3120,7 +3149,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.81 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.82 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -4066,6 +4095,50 @@ function renderTaskTitleCopyBtn(taskId) {
 function copyTaskProjectTitle(event, taskId, btn) {
   if (event) { event.preventDefault(); event.stopPropagation(); }
   const text = getTaskCopyLabel(taskId);
+  if (!text) return;
+  const done = () => {
+    if (btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = RTE_CHECK_ICON_SVG;
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = RTE_COPY_ICON_SVG;
+      }, 1400);
+    }
+    showToast(`Copied: ${text}`);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      fallbackCopyText(text);
+      done();
+    });
+  } else {
+    fallbackCopyText(text);
+    done();
+  }
+}
+
+function getSubtaskCopyLabel(taskId, subId) {
+  const t = getTask(taskId);
+  if (!t) return '';
+  const sub = (t.subtasks || []).find(s => s.id === subId);
+  if (!sub) return '';
+  const taskLabel = getTaskCopyLabel(taskId);
+  const subTitle = (sub.title || '').trim();
+  if (!subTitle) return taskLabel;
+  return taskLabel ? `${taskLabel} - ${subTitle}` : subTitle;
+}
+
+function renderSubtaskTitleCopyBtn(taskId, subId) {
+  const label = getSubtaskCopyLabel(taskId, subId);
+  if (!label) return '';
+  return `<button type="button" class="task-title-copy-btn subtask-title-copy-btn" draggable="false" onclick="copySubtaskProjectTitle(event, '${taskId}', '${subId}', this)" title="Copy: ${esc(label)}" aria-label="Copy project, task, and subtask title">${RTE_COPY_ICON_SVG}</button>`;
+}
+
+function copySubtaskProjectTitle(event, taskId, subId, btn) {
+  if (event) { event.preventDefault(); event.stopPropagation(); }
+  const text = getSubtaskCopyLabel(taskId, subId);
   if (!text) return;
   const done = () => {
     if (btn) {
@@ -6643,6 +6716,7 @@ function renderTaskList(tasks) {
                   <div class="subtask-left">
                     <input type="checkbox" ${sub.status === 'Done' ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleSubtaskDone('${t.id}','${sub.id}')" />
                     <span class="${sub.status === 'Done' ? 'task-title done' : ''}" style="font-weight:600;font-size:0.84rem;">${esc(sub.title)}</span>
+                    ${renderSubtaskTitleCopyBtn(t.id, sub.id)}
                     ${sub.description ? `<span class="rte-rendered" style="font-size:0.78rem;color:var(--text-muted);">${renderRichHtmlForDisplay(sub.description)}</span>` : ''}
                   </div>
                   <div class="subtask-footer">
@@ -7055,7 +7129,7 @@ function renderTodoView(tasks) {
                       onclick="event.stopPropagation();toggleSubtaskDone('${t.id}','${sub.id}')"
                       title="${sDone ? 'Mark To do' : 'Mark Done'}">✓</button>
                     <div style="flex:1;min-width:0;">
-                      <div style="font-weight:600;${sDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${esc(sub.title)}</div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600;${sDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}"><span>${esc(sub.title)}</span>${renderSubtaskTitleCopyBtn(t.id, sub.id)}</div>
                       ${sub.description ? `<div class="rte-rendered" style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">${renderRichHtmlForDisplay(sub.description)}</div>` : ''}
                       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;font-size:0.72rem;color:var(--text-muted);align-items:center;" onclick="event.stopPropagation()">
                         ${sub.assignee ? `<span class="badge b-assignee" style="font-size:0.68rem;">👤 ${esc(sub.assignee)}</span>` : ''}
@@ -12897,22 +12971,22 @@ function collectCalendarItemsForDate(dateStr) {
 }
 
 function getCalendarWorkedHoursSummary(startDate, endDate) {
-  const entries = state.timeEntries
-    .filter(e => getTimeEntryType(e) !== 'budgeted')
-    .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
+  const allRangeEntries = state.timeEntries
+    .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date), entryTypeNorm: getTimeEntryType(e) }))
     .filter(e => e.effectiveDate >= startDate && e.effectiveDate <= endDate)
     .sort((a, b) => (b.effectiveDate || '').localeCompare(a.effectiveDate || '') || (b.durationSeconds || 0) - (a.durationSeconds || 0));
 
+  const entries = allRangeEntries.filter(e => e.entryTypeNorm !== 'budgeted');
+  const budgetedEntries = allRangeEntries.filter(e => e.entryTypeNorm === 'budgeted');
+
   let totalSec = 0;
   let billSec = 0;
+  let budgetedSec = 0;
+  let billBudgetSec = 0;
   const projMap = new Map();
 
-  entries.forEach(e => {
-    const dur = Number(e.durationSeconds || 0);
-    totalSec += dur;
-    if (e.billable) billSec += dur;
-
-    const pKey = e.projectId || '__unknown__';
+  const ensureProjRow = (projectId) => {
+    const pKey = projectId || '__unknown__';
     if (!projMap.has(pKey)) {
       const p = pKey !== '__unknown__' ? getProject(pKey) : null;
       projMap.set(pKey, {
@@ -12920,17 +12994,42 @@ function getCalendarWorkedHoursSummary(startDate, endDate) {
         name: p ? p.name : 'Unknown Project',
         totalSec: 0,
         billSec: 0,
-        entryCount: 0
+        budgetedSec: 0,
+        billBudgetSec: 0,
+        entryCount: 0,
+        budgetEntryCount: 0
       });
     }
-    const row = projMap.get(pKey);
+    return projMap.get(pKey);
+  };
+
+  entries.forEach(e => {
+    const dur = Number(e.durationSeconds || 0);
+    totalSec += dur;
+    if (e.billable) billSec += dur;
+
+    const row = ensureProjRow(e.projectId);
     row.totalSec += dur;
     if (e.billable) row.billSec += dur;
     row.entryCount += 1;
   });
 
+  budgetedEntries.forEach(e => {
+    const dur = Number(e.durationSeconds || 0);
+    if (dur <= 0) return;
+    budgetedSec += dur;
+    if (e.billable) billBudgetSec += dur;
+
+    const row = ensureProjRow(e.projectId);
+    row.budgetedSec += dur;
+    if (e.billable) row.billBudgetSec += dur;
+    row.budgetEntryCount += 1;
+  });
+
+  // Show a project if it has budgeted hours (0h/1h or 1h/2h), or if unbudgeted ONLY when it has actual hours (1h/0h)
   const projects = Array.from(projMap.values())
-    .sort((a, b) => b.totalSec - a.totalSec || a.name.localeCompare(b.name));
+    .filter(p => p.budgetedSec > 0 || p.totalSec !== 0)
+    .sort((a, b) => b.totalSec - a.totalSec || b.budgetedSec - a.budgetedSec || a.name.localeCompare(b.name));
 
   let liveSec = 0;
   const today = todayStr();
@@ -12944,8 +13043,13 @@ function getCalendarWorkedHoursSummary(startDate, endDate) {
     totalSec,
     billSec,
     nonBillSec: totalSec - billSec,
+    budgetedSec,
+    billBudgetSec,
+    nonBillBudgetSec: budgetedSec - billBudgetSec,
     liveSec,
     entries,
+    budgetedEntries,
+    allEntries: allRangeEntries,
     projects
   };
 }
@@ -12953,41 +13057,60 @@ function getCalendarWorkedHoursSummary(startDate, endDate) {
 function buildCalendarDateWorkedIndex(startDate, endDate) {
   const map = new Map();
   state.timeEntries.forEach(e => {
-    if (getTimeEntryType(e) === 'budgeted') return;
+    const eType = getTimeEntryType(e);
     const dStr = getEffectiveTimeEntryDate(e.date);
     if (dStr < startDate || dStr > endDate) return;
+    const dur = Number(e.durationSeconds || 0);
+    if (eType === 'budgeted' && dur <= 0) return;
     if (!map.has(dStr)) {
-      map.set(dStr, { totalSec: 0, projTotals: new Map() });
+      map.set(dStr, { totalSec: 0, budgetedSec: 0, projTotals: new Map() });
     }
     const bucket = map.get(dStr);
-    const dur = Number(e.durationSeconds || 0);
-    bucket.totalSec += dur;
     const pKey = e.projectId || '__unknown__';
-    bucket.projTotals.set(pKey, (bucket.projTotals.get(pKey) || 0) + dur);
+    if (!bucket.projTotals.has(pKey)) {
+      bucket.projTotals.set(pKey, { actualSec: 0, budgetedSec: 0 });
+    }
+    const pTotals = bucket.projTotals.get(pKey);
+    if (eType === 'budgeted') {
+      bucket.budgetedSec += dur;
+      pTotals.budgetedSec += dur;
+    } else {
+      bucket.totalSec += dur;
+      pTotals.actualSec += dur;
+    }
   });
   return map;
 }
 
 function formatCompactHoursBadge(sec) {
-  const hrs = sec / 3600;
+  const hrs = Number(sec || 0) / 3600;
   return `${Number(hrs.toFixed(2))}h`;
 }
 
+function formatActualBudgetPair(actualSec, budgetedSec) {
+  return `${formatCompactHoursBadge(actualSec)}/${formatCompactHoursBadge(budgetedSec)}`;
+}
+
 function buildCalendarDayWorkedChipHtml(dStr, dayBucket, dateLabel) {
-  if (!dayBucket || dayBucket.totalSec <= 0) return '';
-  const hrs = dayBucket.totalSec / 3600;
-  const isOver = hrs > 8.01;
+  if (!dayBucket || (dayBucket.totalSec === 0 && dayBucket.budgetedSec <= 0)) return '';
+  const actHrs = dayBucket.totalSec / 3600;
+  const budHrs = dayBucket.budgetedSec / 3600;
+  const isBudgetOnly = dayBucket.totalSec === 0 && dayBucket.budgetedSec > 0;
+  const isOver = dayBucket.budgetedSec > 0 ? (actHrs > budHrs + 0.01) : (actHrs > 8.01);
   const projLines = Array.from(dayBucket.projTotals.entries())
-    .map(([pid, sec]) => {
+    .map(([pid, vals]) => {
       const p = pid !== '__unknown__' ? getProject(pid) : null;
-      return { name: p ? p.name : 'Unknown Project', sec };
+      return { name: p ? p.name : 'Unknown Project', actualSec: vals.actualSec, budgetedSec: vals.budgetedSec };
     })
-    .sort((a, b) => b.sec - a.sec || a.name.localeCompare(b.name))
-    .map(p => `• ${p.name}: ${(p.sec / 3600).toFixed(2)}h`)
+    .filter(p => p.budgetedSec > 0 || p.actualSec !== 0)
+    .sort((a, b) => b.actualSec - a.actualSec || b.budgetedSec - a.budgetedSec || a.name.localeCompare(b.name))
+    .map(p => `• ${p.name}: ${formatActualBudgetPair(p.actualSec, p.budgetedSec)}`)
     .join('\n');
-  const tip = `${dateLabel} — Worked: ${(hrs).toFixed(2)}h (${formatDuration(dayBucket.totalSec)})\n${projLines}\nClick for full breakdown`;
+  const tip = `${dateLabel} — Actual / Budgeted: ${formatActualBudgetPair(dayBucket.totalSec, dayBucket.budgetedSec)}\n${projLines}\nClick for full breakdown`;
   const safeLbl = esc(dateLabel).replace(/'/g, "\\'");
-  return `<button type="button" class="cal-day-worked-chip ${isOver ? 'is-over' : ''}" onclick="event.stopPropagation();openCalendarHoursModal('${dStr}','${dStr}','${safeLbl}')" title="${esc(tip)}">⏱ ${formatCompactHoursBadge(dayBucket.totalSec)}</button>`;
+  const cls = isBudgetOnly ? 'is-budget-only' : (isOver ? 'is-over' : '');
+  const chipVal = formatActualBudgetPair(dayBucket.totalSec, dayBucket.budgetedSec);
+  return `<button type="button" class="cal-day-worked-chip ${cls}" onclick="event.stopPropagation();openCalendarHoursModal('${dStr}','${dStr}','${safeLbl}')" title="${esc(tip)}">⏱ ${chipVal}</button>`;
 }
 
 function renderCalendarHoursBar(cur, mode) {
@@ -13021,34 +13144,42 @@ function renderCalendarHoursBar(cur, mode) {
 
   const summary = getCalendarWorkedHoursSummary(startDate, endDate);
   const totalHrs = summary.totalSec / 3600;
+  const totalBudHrs = summary.budgetedSec / 3600;
   let totalToneClass = '';
   if (mode === 'day' && summary.totalSec > 0) {
-    if (Math.abs(totalHrs - 8) < 0.01) totalToneClass = 'is-target';
-    else if (totalHrs > 8) totalToneClass = 'is-over';
+    const targetHrs = summary.budgetedSec > 0 ? totalBudHrs : 8;
+    if (Math.abs(totalHrs - targetHrs) < 0.01) totalToneClass = 'is-target';
+    else if (totalHrs > targetHrs) totalToneClass = 'is-over';
   }
   const safeScopeLbl = esc(scopeLabel).replace(/'/g, "\\'");
   const logDateTarget = mode === 'day' ? startDate : todayStr();
 
   const projChipsHtml = summary.projects.length > 0
-    ? summary.projects.map(p => `
-        <button type="button" class="cal-hours-proj-chip"
-          onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}','${esc(p.projectId)}')"
-          title="${esc(p.name)}: ${(p.totalSec / 3600).toFixed(2)}h (${formatDuration(p.totalSec)}) across ${p.entryCount} entr${p.entryCount === 1 ? 'y' : 'ies'} — Click to view entries">
-          <span>📁 ${esc(p.name)}</span>
-          <strong>${(p.totalSec / 3600).toFixed(2)}h</strong>
-        </button>
-      `).join('')
-    : `<span style="font-size:0.78rem;color:var(--text-muted);">No hours logged for ${esc(shortScope)}</span>`;
+    ? summary.projects.map(p => {
+        const isBudgetOnly = p.totalSec === 0 && p.budgetedSec > 0;
+        const pairText = formatActualBudgetPair(p.totalSec, p.budgetedSec);
+        const tip = `${p.name} — Actual: ${formatCompactHoursBadge(p.totalSec)} (${p.entryCount} entr${p.entryCount === 1 ? 'y' : 'ies'}) / Budgeted: ${formatCompactHoursBadge(p.budgetedSec)} — Click to view entries`;
+        return `
+          <button type="button" class="cal-hours-proj-chip ${isBudgetOnly ? 'is-budget-only' : ''}"
+            onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}','${esc(p.projectId)}')"
+            title="${esc(tip)}">
+            <span>📁 ${esc(p.name)}</span>
+            <strong>${pairText}</strong>
+          </button>
+        `;
+      }).join('')
+    : `<span style="font-size:0.78rem;color:var(--text-muted);">No actual or budgeted hours for ${esc(shortScope)}</span>`;
+
+  const totalPair = formatActualBudgetPair(summary.totalSec, summary.budgetedSec);
 
   return `
     <div class="cal-hours-bar" id="calHoursBar">
       <div class="cal-hours-left">
         <button type="button" class="cal-hours-total-btn ${totalToneClass}"
           onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}')"
-          title="Click to inspect full worked hours & project totals breakdown for ${esc(scopeLabel)}">
+          title="Actual: ${formatCompactHoursBadge(summary.totalSec)} / Budgeted: ${formatCompactHoursBadge(summary.budgetedSec)} for ${esc(scopeLabel)} — Click for full breakdown">
           <span>⏱️ ${esc(shortScope)}:</span>
-          <strong>${totalHrs.toFixed(2)}h</strong>
-          ${summary.totalSec > 0 ? `<span style="opacity:0.82;font-weight:600;">(${formatDuration(summary.totalSec)})</span>` : ''}
+          <strong>${totalPair}</strong>
         </button>
         ${summary.liveSec > 0 ? `<span class="badge b-high" title="A live timer is currently running today">● +${formatDuration(summary.liveSec)} live</span>` : ''}
         <div class="cal-hours-proj-chips">
@@ -13056,7 +13187,7 @@ function renderCalendarHoursBar(cur, mode) {
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
-        <button type="button" class="btn btn-xs" onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}')" title="Open detailed worked hours & project totals popup">📊 Totals</button>
+        <button type="button" class="btn btn-xs" onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeScopeLbl}')" title="Open detailed Actual vs Budgeted project totals popup">📊 Totals</button>
         <button type="button" class="btn btn-xs" onclick="openTimeEntryModal(null, '${logDateTarget}')" title="Add a manual time entry for ${logDateTarget}">+ Log Time</button>
       </div>
     </div>
@@ -13084,53 +13215,53 @@ function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId 
   const headingLabel = label || (isSingleDay ? formatDateWithWeekday(startDate) : `${startDate} to ${endDate}`);
   const safeHeading = esc(headingLabel).replace(/'/g, "\\'");
   const filteredEntries = filterProjectId
-    ? summary.entries.filter(e => (e.projectId || '__unknown__') === filterProjectId)
-    : summary.entries;
+    ? summary.allEntries.filter(e => (e.projectId || '__unknown__') === filterProjectId)
+    : summary.allEntries;
   const activeProjRow = filterProjectId ? summary.projects.find(p => p.projectId === filterProjectId) : null;
   const showGoToDayBtn = isSingleDay && (state.ui.calendarMode !== 'day' || state.ui.calendarDate !== startDate);
 
   openModal(`
     <div class="modal-header">
       <div>
-        <h3>⏱️ Worked Hours & Project Totals</h3>
-        <div class="field-hint" style="margin-top:2px;">${esc(headingLabel)}</div>
+        <h3>⏱️ Actual vs Budgeted Hours & Project Totals</h3>
+        <div class="field-hint" style="margin-top:2px;">${esc(headingLabel)} • Format: Actual / Budgeted</div>
       </div>
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
 
     <div class="grid-3" style="margin-bottom:14px;">
       <div class="kpi-card" style="padding:12px;">
-        <div class="kpi-label">Total Worked</div>
-        <div class="kpi-value" style="font-size:1.35rem;color:var(--primary);">${(summary.totalSec / 3600).toFixed(2)}h</div>
-        <div class="kpi-sub">${summary.totalSec > 0 ? formatDuration(summary.totalSec) : '0m'}${summary.liveSec > 0 ? ` • +${formatDuration(summary.liveSec)} live` : ''}</div>
+        <div class="kpi-label">Actual / Budgeted</div>
+        <div class="kpi-value" style="font-size:1.35rem;color:var(--primary);">${formatActualBudgetPair(summary.totalSec, summary.budgetedSec)}</div>
+        <div class="kpi-sub">${summary.totalSec > 0 ? formatDuration(summary.totalSec) : '0m'} act • ${summary.budgetedSec > 0 ? formatDuration(summary.budgetedSec) : '0m'} bud${summary.liveSec > 0 ? ` • +${formatDuration(summary.liveSec)} live` : ''}</div>
       </div>
       <div class="kpi-card" style="padding:12px;">
-        <div class="kpi-label">Billable / Non-billable</div>
-        <div class="kpi-value" style="font-size:1.35rem;color:var(--success);">${(summary.billSec / 3600).toFixed(2)}h</div>
-        <div class="kpi-sub">${(summary.nonBillSec / 3600).toFixed(2)}h non-billable</div>
+        <div class="kpi-label">Billable / Non-billable (Actual)</div>
+        <div class="kpi-value" style="font-size:1.35rem;color:var(--success);">${formatCompactHoursBadge(summary.billSec)}</div>
+        <div class="kpi-sub">${formatCompactHoursBadge(summary.nonBillSec)} non-billable</div>
       </div>
       <div class="kpi-card" style="padding:12px;">
-        <div class="kpi-label">Projects Worked</div>
+        <div class="kpi-label">Projects</div>
         <div class="kpi-value" style="font-size:1.35rem;">${summary.projects.length}</div>
-        <div class="kpi-sub">${summary.entries.length} time entr${summary.entries.length === 1 ? 'y' : 'ies'}</div>
+        <div class="kpi-sub">${summary.entries.length} actual • ${summary.budgetedEntries.length} budgeted</div>
       </div>
     </div>
 
     <div style="margin-bottom:16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <strong style="font-size:0.88rem;">📁 Project Totals</strong>
+        <strong style="font-size:0.88rem;">📁 Project Totals (Actual / Budgeted)</strong>
         ${filterProjectId ? `<button type="button" class="btn btn-xs btn-ghost" onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeHeading}','')">Show all projects</button>` : `<span class="field-hint" style="margin:0;">Click a project to filter entries below</span>`}
       </div>
-      ${summary.projects.length === 0 ? `<div class="empty-state" style="padding:18px 12px;">No hours logged for this ${isSingleDay ? 'date' : 'period'} yet.</div>` : `
+      ${summary.projects.length === 0 ? `<div class="empty-state" style="padding:18px 12px;">No actual or budgeted hours for this ${isSingleDay ? 'date' : 'period'} yet.</div>` : `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Project</th>
+                <th style="text-align:right;">Actual / Budgeted</th>
+                <th style="text-align:right;">Billable (Act)</th>
                 <th style="text-align:right;">Entries</th>
-                <th style="text-align:right;">Billable</th>
-                <th style="text-align:right;">Total Hours</th>
-                <th style="width:110px;">Share</th>
+                <th style="width:110px;">Actual Share</th>
               </tr>
             </thead>
             <tbody>
@@ -13138,14 +13269,20 @@ function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId 
                 const pct = summary.totalSec > 0 ? Math.round((p.totalSec / summary.totalSec) * 100) : 0;
                 const isSelected = filterProjectId === p.projectId;
                 const nextFilter = isSelected ? '' : p.projectId;
+                const isBudgetOnly = p.totalSec === 0 && p.budgetedSec > 0;
                 return `
                   <tr class="${isSelected ? 'cal-hours-proj-row-active' : ''}" style="cursor:pointer;"
                     onclick="openCalendarHoursModal('${startDate}','${endDate}','${safeHeading}','${esc(nextFilter)}')"
                     title="${isSelected ? 'Click to show all projects' : 'Click to filter entries for ' + esc(p.name)}">
-                    <td><strong>📁 ${esc(p.name)}</strong></td>
-                    <td style="text-align:right;">${p.entryCount}</td>
-                    <td style="text-align:right;">${(p.billSec / 3600).toFixed(2)}h</td>
-                    <td style="text-align:right;"><strong>${(p.totalSec / 3600).toFixed(2)}h</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${formatDuration(p.totalSec)})</span></td>
+                    <td>
+                      <strong>📁 ${esc(p.name)}</strong>
+                      ${isBudgetOnly ? ` <span class="badge b-budgeted" style="font-size:0.68rem;">Budgeted only</span>` : ''}
+                    </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <strong style="${isBudgetOnly ? 'color:var(--budgeted);' : ''}">${formatActualBudgetPair(p.totalSec, p.budgetedSec)}</strong>
+                    </td>
+                    <td style="text-align:right;">${formatCompactHoursBadge(p.billSec)}</td>
+                    <td style="text-align:right;white-space:nowrap;">${p.entryCount}${p.budgetEntryCount > 0 ? ` <span style="font-size:0.74rem;color:var(--budgeted);">+${p.budgetEntryCount} bud</span>` : ''}</td>
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;">
                         <div class="bar-track" style="flex:1;height:7px;"><div class="bar-fill" style="width:${pct}%"></div></div>
@@ -13164,7 +13301,7 @@ function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId 
     ${filteredEntries.length > 0 ? `
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-          <strong style="font-size:0.88rem;">📝 Logged Entries (${filteredEntries.length})${activeProjRow ? ` — ${esc(activeProjRow.name)}` : ''}</strong>
+          <strong style="font-size:0.88rem;">📝 Time Entries (${filteredEntries.length})${activeProjRow ? ` — ${esc(activeProjRow.name)}` : ''}</strong>
         </div>
         <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
           <table>
@@ -13172,6 +13309,7 @@ function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId 
               <tr>
                 ${!isSingleDay ? '<th>Date</th>' : ''}
                 <th>Project / Task</th>
+                <th>Type</th>
                 <th style="text-align:right;">Duration</th>
                 <th>Note</th>
                 <th></th>
@@ -13182,15 +13320,21 @@ function openCalendarHoursModal(startDate, endDate, label = '', filterProjectId 
                 const p = getProject(entry.projectId);
                 const t = entry.taskId ? getTask(entry.taskId) : null;
                 const sub = (t && entry.subtaskId) ? (t.subtasks || []).find(s => s.id === entry.subtaskId) : null;
+                const isBud = entry.entryTypeNorm === 'budgeted';
+                const isAdj = entry.entryTypeNorm === 'adjustment';
+                const typeBadge = isBud
+                  ? `<span class="badge b-budgeted">🔮 Budgeted</span>`
+                  : (isAdj ? `<span class="badge b-adjustment">⚖️ Adj</span>` : `<span class="badge b-todo">Actual</span>`);
                 return `
-                  <tr>
+                  <tr class="${isBud ? 'tt-row-budgeted' : ''}">
                     ${!isSingleDay ? `<td style="white-space:nowrap;">${esc(entry.effectiveDate)}</td>` : ''}
                     <td>
                       ${t
                         ? `<strong>${esc(t.title)}</strong>${sub ? ` › ${esc(sub.title)}` : ''}<div style="font-size:0.74rem;color:var(--text-muted);">${esc(p ? p.name : 'Unknown Project')}</div>`
                         : `<strong>📁 ${esc(p ? p.name : 'Unknown Project')}</strong>`}
                     </td>
-                    <td style="text-align:right;white-space:nowrap;"><strong>${(entry.durationSeconds / 3600).toFixed(2)}h</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${formatDuration(entry.durationSeconds)})</span></td>
+                    <td style="white-space:nowrap;">${typeBadge}</td>
+                    <td style="text-align:right;white-space:nowrap;${isBud ? 'color:var(--budgeted);' : ''}"><strong>${formatCompactHoursBadge(entry.durationSeconds)}</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${formatDuration(entry.durationSeconds)})</span></td>
                     <td style="font-size:0.8rem;color:var(--text-muted);">${esc(entry.note || '')}</td>
                     <td style="white-space:nowrap;text-align:right;">
                       <button type="button" class="btn btn-xs" onclick="openTimeEntryModal('${entry.id}')">Edit</button>
@@ -16781,7 +16925,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.81';
+const CADENCE_VERSION = 'v1.82';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
