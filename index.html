@@ -3173,7 +3173,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.84</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.85</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3210,7 +3210,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.84 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.85 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3553,8 +3553,10 @@ let state = {
     timeEnd: '',
     timeProjectId: '',
     timeEntryType: '', // '' | actual | budgeted | adjustment
-    timeGroupBy: 'none', // none | project | date | week | month
+    timeGroupBy: 'none', // none | project | project_stage | date | week | month
+    timeSummaryMode: 'project', // project | project_stage
     weeklyBudgetProjectsByWeek: {}, // { 'YYYY-MM-DD' (Monday): [projectId, ...] }
+    weeklyBudgetStageRowsByWeek: {}, // { 'YYYY-MM-DD' (Monday): ['projectId::stageId', ...] }
     activeTaskPresetId: '',
     showMoreFilters: false,
     showViewsMenu: false,
@@ -11331,9 +11333,13 @@ function renderTimeEntriesTable(entries) {
               <tr class="${isBudgeted ? 'tt-row-budgeted' : ''}">
                 <td style="white-space:nowrap;">${esc(entry.date)}</td>
                 <td>
-                  ${task
-                    ? `<strong>${esc(task.title)}</strong>${sub ? ` › ${esc(sub.title)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${esc(proj ? proj.name : 'Unknown Project')}</div>`
-                    : `<strong>📁 ${esc(proj ? proj.name : 'Unknown Project')}</strong>${entry.taskId ? `<div style="font-size:0.74rem;color:var(--text-muted)">Deleted Task</div>` : ''}`}
+                  ${(() => {
+                    const stInfo = getTimeEntryStageInfo(entry);
+                    const stageTrail = stInfo.stageId ? ` › ${esc(stInfo.stageName)}` : '';
+                    return task
+                      ? `<strong>${esc(task.title)}</strong>${sub ? ` › ${esc(sub.title)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${esc(stInfo.projectName)}${stageTrail}</div>`
+                      : `<strong>📁 ${esc(stInfo.projectName)}${stageTrail}</strong>${entry.taskId ? `<div style="font-size:0.74rem;color:var(--text-muted)">Deleted Task</div>` : ''}`;
+                  })()}
                 </td>
                 <td style="white-space:nowrap;">${typeBadge}</td>
                 <td><span class="badge ${entry.billable ? 'b-billable' : 'b-nonbillable'}">${entry.billable ? 'Billable' : 'Non-billable'}</span></td>
@@ -11429,6 +11435,25 @@ function getTimeTrackerWeekInfoForDate(refDateStr) {
   return { start, end, dates, label };
 }
 
+function getTimeEntryStageInfo(entry) {
+  const proj = entry && entry.projectId ? getProject(entry.projectId) : null;
+  const task = entry && entry.taskId ? getTask(entry.taskId) : null;
+  const rawStageId = task ? (task.stageId || entry.stageId || '') : (entry && entry.stageId ? entry.stageId : '');
+  const stageObj = (proj && rawStageId) ? getStage(proj, rawStageId) : null;
+  return {
+    proj,
+    projectId: (entry && entry.projectId) ? entry.projectId : '__unknown__',
+    projectName: proj ? proj.name : 'Unknown Project',
+    stageId: stageObj ? stageObj.id : '',
+    stageName: stageObj ? stageObj.name : 'No Stage'
+  };
+}
+
+function setTimeSummaryMode(mode) {
+  state.ui.timeSummaryMode = (mode === 'project_stage') ? 'project_stage' : 'project';
+  render();
+}
+
 function getWeeklySummaryPinnedProjects(weekStart) {
   if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
     state.ui.weeklyBudgetProjectsByWeek = {};
@@ -11437,10 +11462,46 @@ function getWeeklySummaryPinnedProjects(weekStart) {
   return Array.isArray(arr) ? arr : [];
 }
 
+function getWeeklySummaryPinnedStageRows(weekStart) {
+  if (!state.ui.weeklyBudgetStageRowsByWeek || typeof state.ui.weeklyBudgetStageRowsByWeek !== 'object') {
+    state.ui.weeklyBudgetStageRowsByWeek = {};
+  }
+  const arr = state.ui.weeklyBudgetStageRowsByWeek[weekStart];
+  return Array.isArray(arr) ? arr : [];
+}
+
 function addProjectToWeeklySummary(weekStart) {
   const sel = document.getElementById('ttSummaryAddProjectSelect');
-  const projId = sel ? sel.value : '';
-  if (!projId) return;
+  const rawVal = sel ? sel.value : '';
+  if (!rawVal) return;
+
+  const summaryMode = state.ui.timeSummaryMode === 'project_stage' ? 'project_stage' : 'project';
+  if (summaryMode === 'project_stage') {
+    const sepIdx = rawVal.indexOf('::');
+    const projId = sepIdx >= 0 ? rawVal.slice(0, sepIdx) : rawVal;
+    const stageId = sepIdx >= 0 ? rawVal.slice(sepIdx + 2) : '';
+    const rowKey = `${projId}::${stageId}`;
+    if (!state.ui.weeklyBudgetStageRowsByWeek || typeof state.ui.weeklyBudgetStageRowsByWeek !== 'object') {
+      state.ui.weeklyBudgetStageRowsByWeek = {};
+    }
+    if (!Array.isArray(state.ui.weeklyBudgetStageRowsByWeek[weekStart])) {
+      state.ui.weeklyBudgetStageRowsByWeek[weekStart] = [];
+    }
+    if (!state.ui.weeklyBudgetStageRowsByWeek[weekStart].includes(rowKey)) {
+      state.ui.weeklyBudgetStageRowsByWeek[weekStart].push(rowKey);
+    }
+    render();
+    setTimeout(() => {
+      const firstInp = document.querySelector(`.tt-bud-input[data-tt-proj="${CSS.escape(projId)}"][data-tt-stage="${CSS.escape(stageId)}"]`);
+      if (firstInp) {
+        firstInp.focus();
+        firstInp.select();
+      }
+    }, 20);
+    return;
+  }
+
+  const projId = rawVal;
   if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
     state.ui.weeklyBudgetProjectsByWeek = {};
   }
@@ -11460,9 +11521,15 @@ function addProjectToWeeklySummary(weekStart) {
   }, 20);
 }
 
-function removeProjectFromWeeklySummary(weekStart, projId) {
+function removeProjectFromWeeklySummary(weekStart, rowKey, isStageMode = false) {
+  if (isStageMode) {
+    if (!state.ui.weeklyBudgetStageRowsByWeek || !Array.isArray(state.ui.weeklyBudgetStageRowsByWeek[weekStart])) return;
+    state.ui.weeklyBudgetStageRowsByWeek[weekStart] = state.ui.weeklyBudgetStageRowsByWeek[weekStart].filter(k => k !== rowKey);
+    render();
+    return;
+  }
   if (!state.ui.weeklyBudgetProjectsByWeek || !Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) return;
-  state.ui.weeklyBudgetProjectsByWeek[weekStart] = state.ui.weeklyBudgetProjectsByWeek[weekStart].filter(id => id !== projId);
+  state.ui.weeklyBudgetProjectsByWeek[weekStart] = state.ui.weeklyBudgetProjectsByWeek[weekStart].filter(id => id !== rowKey);
   render();
 }
 
@@ -11517,6 +11584,8 @@ function onWeeklyBudgetKeydown(event, inputEl) {
 function commitWeeklyBudgetInput(inputEl) {
   if (!inputEl) return;
   const projectId = inputEl.dataset.ttProj || '';
+  const stageId = inputEl.dataset.ttStage || '';
+  const summaryMode = inputEl.dataset.ttMode || 'project';
   const dateStr = inputEl.dataset.ttDate || '';
   if (!projectId || !dateStr) return;
 
@@ -11539,11 +11608,17 @@ function commitWeeklyBudgetInput(inputEl) {
     return;
   }
 
-  const matching = state.timeEntries.filter(e =>
-    getTimeEntryType(e) === 'budgeted' &&
-    e.projectId === projectId &&
-    getEffectiveTimeEntryDate(e.date) === dateStr
-  );
+  const isStageMode = summaryMode === 'project_stage';
+  const matching = state.timeEntries.filter(e => {
+    if (getTimeEntryType(e) !== 'budgeted') return false;
+    if (e.projectId !== projectId) return false;
+    if (getEffectiveTimeEntryDate(e.date) !== dateStr) return false;
+    if (isStageMode) {
+      const eStage = getTimeEntryStageInfo(e).stageId;
+      return eStage === stageId;
+    }
+    return true;
+  });
 
   if (secs <= 0) {
     if (matching.length > 0) {
@@ -11553,37 +11628,57 @@ function commitWeeklyBudgetInput(inputEl) {
   } else if (matching.length > 0) {
     matching[0].durationSeconds = secs;
     matching[0].date = dateStr;
+    if (isStageMode) {
+      matching[0].stageId = stageId;
+    } else {
+      matching[0].stageId = '';
+    }
     if (matching.length > 1) {
       const dropIds = new Set(matching.slice(1).map(e => e.id));
       state.timeEntries = state.timeEntries.filter(e => !dropIds.has(e.id));
     }
   } else {
     const proj = getProject(projectId);
+    const stageObj = (isStageMode && proj && stageId) ? getStage(proj, stageId) : null;
     state.timeEntries.unshift({
       id: uid('time'),
       projectId,
+      stageId: stageObj ? stageObj.id : '',
       taskId: '',
       subtaskId: null,
       entryType: 'budgeted',
       billable: Boolean(proj ? proj.billable : true),
       date: dateStr,
       durationSeconds: secs,
-      note: 'Month-end budgeted'
+      note: stageObj ? `Month-end budgeted (${stageObj.name})` : 'Month-end budgeted'
     });
   }
 
-  // Keep project pinned in this week so clearing to 0 doesn't make the row vanish unexpectedly
+  // Keep row pinned in this week so clearing to 0 doesn't make the row vanish unexpectedly
   const tableEl = document.getElementById('ttWeeklySummaryTable');
   const weekStart = tableEl ? tableEl.dataset.weekStart : '';
   if (weekStart && projectId !== '__unknown__') {
-    if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
-      state.ui.weeklyBudgetProjectsByWeek = {};
-    }
-    if (!Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) {
-      state.ui.weeklyBudgetProjectsByWeek[weekStart] = [];
-    }
-    if (!state.ui.weeklyBudgetProjectsByWeek[weekStart].includes(projectId)) {
-      state.ui.weeklyBudgetProjectsByWeek[weekStart].push(projectId);
+    if (isStageMode) {
+      const rowKey = `${projectId}::${stageId}`;
+      if (!state.ui.weeklyBudgetStageRowsByWeek || typeof state.ui.weeklyBudgetStageRowsByWeek !== 'object') {
+        state.ui.weeklyBudgetStageRowsByWeek = {};
+      }
+      if (!Array.isArray(state.ui.weeklyBudgetStageRowsByWeek[weekStart])) {
+        state.ui.weeklyBudgetStageRowsByWeek[weekStart] = [];
+      }
+      if (!state.ui.weeklyBudgetStageRowsByWeek[weekStart].includes(rowKey)) {
+        state.ui.weeklyBudgetStageRowsByWeek[weekStart].push(rowKey);
+      }
+    } else {
+      if (!state.ui.weeklyBudgetProjectsByWeek || typeof state.ui.weeklyBudgetProjectsByWeek !== 'object') {
+        state.ui.weeklyBudgetProjectsByWeek = {};
+      }
+      if (!Array.isArray(state.ui.weeklyBudgetProjectsByWeek[weekStart])) {
+        state.ui.weeklyBudgetProjectsByWeek[weekStart] = [];
+      }
+      if (!state.ui.weeklyBudgetProjectsByWeek[weekStart].includes(projectId)) {
+        state.ui.weeklyBudgetProjectsByWeek[weekStart].push(projectId);
+      }
     }
   }
 
@@ -11637,7 +11732,6 @@ function recalcWeeklySummaryTotalsDOM() {
       rowTotalEl.innerHTML = renderWeeklyRowTotalHtml(rowAct, rowBud, budgetOnlyMode);
       rowTotalEl.title = `Actual: ${(rowAct / 3600).toFixed(2)}h | Budgeted: ${(rowBud / 3600).toFixed(2)}h`;
     }
-
   });
 
   // Update Actual Daily Total row (strictly Actual only)
@@ -11700,6 +11794,8 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
   const today = todayStr();
   const canEditBudget = (typeFilter === '' || typeFilter === 'budgeted');
   const budgetOnlyMode = (typeFilter === 'budgeted');
+  const summaryMode = state.ui.timeSummaryMode === 'project_stage' ? 'project_stage' : 'project';
+  const isStageMode = summaryMode === 'project_stage';
 
   // Gather all entries in this week (respecting projFilter) so actual hours are always shown alongside budgeted inputs
   const allWeekEntries = state.timeEntries
@@ -11710,16 +11806,30 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
       return true;
     });
 
-  const projMap = new Map();
-  const ensureProjRow = (pId) => {
+  const rowMap = new Map();
+  const ensureRow = (pId, sId = '') => {
     const pKey = pId || '__unknown__';
-    if (!projMap.has(pKey)) {
-      const p = pKey !== '__unknown__' ? getProject(pKey) : null;
+    const p = pKey !== '__unknown__' ? getProject(pKey) : null;
+    const stageObj = (isStageMode && p && sId) ? getStage(p, sId) : null;
+    const normStageId = isStageMode ? (stageObj ? stageObj.id : '') : '';
+    const stageName = isStageMode ? (stageObj ? stageObj.name : 'No Stage') : '';
+    const rowKey = isStageMode ? `${pKey}::${normStageId}` : pKey;
+
+    if (!rowMap.has(rowKey)) {
       const dayMap = {};
       weekInfo.dates.forEach(d => { dayMap[d.dateStr] = { actSec: 0, budSec: 0, filteredSec: 0, billSec: 0 }; });
-      projMap.set(pKey, {
-        key: pKey,
-        name: p ? p.name : 'Unknown Project',
+      const projName = p ? p.name : 'Unknown Project';
+      const stageOrder = (isStageMode && p && normStageId)
+        ? Math.max(0, (p.stages || []).findIndex(st => st.id === normStageId))
+        : 9999;
+      rowMap.set(rowKey, {
+        key: rowKey,
+        projectId: pKey,
+        stageId: normStageId,
+        projectName: projName,
+        stageName,
+        stageOrder,
+        name: isStageMode ? `${projName} › ${stageName}` : projName,
         days: dayMap,
         actSec: 0,
         budSec: 0,
@@ -11728,7 +11838,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
         isPinned: false
       });
     }
-    return projMap.get(pKey);
+    return rowMap.get(rowKey);
   };
 
   allWeekEntries.forEach(e => {
@@ -11738,7 +11848,8 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
 
     if (!canEditBudget && !matchesFilter) return;
 
-    const row = ensureProjRow(e.projectId);
+    const stInfo = isStageMode ? getTimeEntryStageInfo(e) : null;
+    const row = ensureRow(e.projectId, stInfo ? stInfo.stageId : '');
     const dur = e.durationSeconds || 0;
     const cell = row.days[e.effectiveDate];
 
@@ -11760,43 +11871,120 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
     }
   });
 
-  // Include pinned projects added by the user to this week's matrix
+  // Include pinned rows added by the user to this week's matrix
   if (canEditBudget) {
-    const pinned = getWeeklySummaryPinnedProjects(weekInfo.start);
-    pinned.forEach(pid => {
-      if (projFilter && pid !== projFilter) return;
-      const proj = getProject(pid);
-      if (!proj) return;
-      const row = ensureProjRow(pid);
-      row.isPinned = true;
-    });
+    if (isStageMode) {
+      const pinnedStageRows = getWeeklySummaryPinnedStageRows(weekInfo.start);
+      pinnedStageRows.forEach(rk => {
+        const sepIdx = rk.indexOf('::');
+        const pid = sepIdx >= 0 ? rk.slice(0, sepIdx) : rk;
+        const sid = sepIdx >= 0 ? rk.slice(sepIdx + 2) : '';
+        if (projFilter && pid !== projFilter) return;
+        const proj = getProject(pid);
+        if (!proj) return;
+        if (sid && !getStage(proj, sid)) return;
+        const row = ensureRow(pid, sid);
+        row.isPinned = true;
+      });
+    } else {
+      const pinned = getWeeklySummaryPinnedProjects(weekInfo.start);
+      pinned.forEach(pid => {
+        if (projFilter && pid !== projFilter) return;
+        const proj = getProject(pid);
+        if (!proj) return;
+        const row = ensureRow(pid, '');
+        row.isPinned = true;
+      });
+    }
   }
 
-  let rows = Array.from(projMap.values());
+  let rows = Array.from(rowMap.values());
   if (budgetOnlyMode) {
     rows = rows.filter(r => r.budSec > 0 || r.isPinned);
   }
-  rows.sort((a, b) => {
-    if (budgetOnlyMode) {
-      if (b.budSec !== a.budSec) return b.budSec - a.budSec;
-    } else if (canEditBudget) {
-      if (b.actSec !== a.actSec) return b.actSec - a.actSec;
-      if (b.budSec !== a.budSec) return b.budSec - a.budSec;
-    } else {
-      if (b.filteredSec !== a.filteredSec) return b.filteredSec - a.filteredSec;
-    }
-    return a.name.localeCompare(b.name);
-  });
+
+  if (isStageMode) {
+    // Keep stages of the same project grouped together, ordered by project total hours descending
+    const projTotals = new Map();
+    rows.forEach(r => {
+      if (!projTotals.has(r.projectId)) {
+        projTotals.set(r.projectId, { actSec: 0, budSec: 0, filteredSec: 0, name: r.projectName });
+      }
+      const pt = projTotals.get(r.projectId);
+      pt.actSec += r.actSec;
+      pt.budSec += r.budSec;
+      pt.filteredSec += r.filteredSec;
+    });
+    rows.sort((a, b) => {
+      if (a.projectId !== b.projectId) {
+        const pa = projTotals.get(a.projectId);
+        const pb = projTotals.get(b.projectId);
+        if (budgetOnlyMode) {
+          if (pb.budSec !== pa.budSec) return pb.budSec - pa.budSec;
+        } else if (canEditBudget) {
+          if (pb.actSec !== pa.actSec) return pb.actSec - pa.actSec;
+          if (pb.budSec !== pa.budSec) return pb.budSec - pa.budSec;
+        } else {
+          if (pb.filteredSec !== pa.filteredSec) return pb.filteredSec - pa.filteredSec;
+        }
+        return pa.name.localeCompare(pb.name);
+      }
+      if (a.stageOrder !== b.stageOrder) return a.stageOrder - b.stageOrder;
+      return a.stageName.localeCompare(b.stageName);
+    });
+  } else {
+    rows.sort((a, b) => {
+      if (budgetOnlyMode) {
+        if (b.budSec !== a.budSec) return b.budSec - a.budSec;
+      } else if (canEditBudget) {
+        if (b.actSec !== a.actSec) return b.actSec - a.actSec;
+        if (b.budSec !== a.budSec) return b.budSec - a.budSec;
+      } else {
+        if (b.filteredSec !== a.filteredSec) return b.filteredSec - a.filteredSec;
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }
 
   const grandActSec = rows.reduce((s, r) => s + r.actSec, 0);
   const grandBudSec = rows.reduce((s, r) => s + r.budSec, 0);
   const grandFilteredSec = rows.reduce((s, r) => s + r.filteredSec, 0);
 
-  // Build available projects list for "+ Add Project" dropdown inside Weekly Summary
-  const shownProjIds = new Set(rows.map(r => r.key));
-  const candidateProjects = state.projects
-    .filter(p => !p.archived && (!projFilter || p.id === projFilter) && !shownProjIds.has(p.id))
+  // Build available options for "+ Add Project" / "+ Add Project + Stage" dropdown
+  const shownRowKeys = new Set(rows.map(r => r.key));
+  const activeCandidateProjects = state.projects
+    .filter(p => !p.archived && (!projFilter || p.id === projFilter))
     .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.name.localeCompare(b.name));
+
+  let candidateOptions = [];
+  if (isStageMode) {
+    activeCandidateProjects.forEach(p => {
+      const stages = Array.isArray(p.stages) ? p.stages : [];
+      stages.forEach(st => {
+        const rk = `${p.id}::${st.id}`;
+        if (!shownRowKeys.has(rk)) {
+          candidateOptions.push({
+            value: rk,
+            label: `📁 ${p.isDefault ? '⭐ ' : ''}${p.name} › ${st.name}`
+          });
+        }
+      });
+      const noStageKey = `${p.id}::`;
+      if (!shownRowKeys.has(noStageKey)) {
+        candidateOptions.push({
+          value: noStageKey,
+          label: `📁 ${p.isDefault ? '⭐ ' : ''}${p.name} › No Stage`
+        });
+      }
+    });
+  } else {
+    candidateOptions = activeCandidateProjects
+      .filter(p => !shownRowKeys.has(p.id))
+      .map(p => ({
+        value: p.id,
+        label: `📁 ${p.isDefault ? '⭐ ' : ''}${p.name}`
+      }));
+  }
 
   const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
 
@@ -11810,20 +11998,26 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header">
         <div>
-          <div class="card-title">📊 Weekly Summary (Projects × Dates)</div>
+          <div class="card-title">📊 Weekly Summary (${isStageMode ? 'Project + Stage × Dates' : 'Projects × Dates'})</div>
           <div class="field-hint">${esc(weekInfo.label)}${projFilter ? ` • Filtered to ${esc(getProject(projFilter)?.name || 'Project')}` : ''}${canEditBudget ? ` • Actual and budgeted hours are tracked separately` : ''}</div>
         </div>
-        <div id="ttWeekHeaderSummary" style="font-size:0.82rem;color:var(--text-muted);">
-          ${headerSummaryHtml}
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="tab-switch" role="group" aria-label="Timesheet view mode">
+            <button type="button" class="tab-btn ${!isStageMode ? 'active' : ''}" onclick="setTimeSummaryMode('project')" title="Show weekly timesheet by Project (default)">📁 By Project</button>
+            <button type="button" class="tab-btn ${isStageMode ? 'active' : ''}" onclick="setTimeSummaryMode('project_stage')" title="Show weekly timesheet broken down by Project + Stage">🏷️ Project + Stage</button>
+          </div>
+          <div id="ttWeekHeaderSummary" style="font-size:0.82rem;color:var(--text-muted);">
+            ${headerSummaryHtml}
+          </div>
         </div>
       </div>
 
-      ${rows.length === 0 ? `<div class="empty-state" style="padding:18px 16px;">No time logged for this week${projFilter ? ' and project' : ''}.${canEditBudget ? ' Use <strong>+ Add Project</strong> below to enter month-end budgeted hours directly on the matrix.' : ''}</div>` : `
+      ${rows.length === 0 ? `<div class="empty-state" style="padding:18px 16px;">No time logged for this week${projFilter ? ' and project' : ''}.${canEditBudget ? ` Use <strong>${isStageMode ? '+ Add Project + Stage' : '+ Add Project'}</strong> below to enter month-end budgeted hours directly on the matrix.` : ''}</div>` : `
         <div class="table-wrap">
-          <table class="tt-summary-table" id="ttWeeklySummaryTable" data-week-start="${weekInfo.start}" data-dates="${datesCsv}" data-budget-only="${budgetOnlyMode ? '1' : '0'}">
+          <table class="tt-summary-table" id="ttWeeklySummaryTable" data-week-start="${weekInfo.start}" data-dates="${datesCsv}" data-budget-only="${budgetOnlyMode ? '1' : '0'}" data-summary-mode="${summaryMode}">
             <thead>
               <tr>
-                <th>Project</th>
+                <th>${isStageMode ? 'Project › Stage' : 'Project'}</th>
                 ${weekInfo.dates.map((d, idx) => `
                   <th class="${d.dateStr === today ? 'is-today-col' : ''} ${idx >= 5 ? 'is-weekend-col' : ''}">
                     <div>${d.dayName}</div>
@@ -11835,13 +12029,15 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
             </thead>
             <tbody>
               ${rows.map((r, rIdx) => {
-                const canRemoveEmpty = canEditBudget && r.isPinned && r.actSec === 0 && r.budSec === 0 && r.key !== '__unknown__';
+                const canRemoveEmpty = canEditBudget && r.isPinned && r.actSec === 0 && r.budSec === 0 && r.projectId !== '__unknown__';
+                const safeRowKey = esc(r.key).replace(/'/g, "\\'");
                 return `
-                  <tr data-tt-row-proj="${esc(r.key)}" data-tt-row-idx="${rIdx}">
+                  <tr data-tt-row-proj="${esc(r.projectId)}" data-tt-row-stage="${esc(r.stageId)}" data-tt-row-idx="${rIdx}">
                     <td>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <strong>📁 ${esc(r.name)}</strong>
-                        ${canRemoveEmpty ? `<button type="button" class="btn btn-xs btn-ghost" style="color:var(--text-muted);padding:1px 5px;" onclick="removeProjectFromWeeklySummary('${weekInfo.start}', '${esc(r.key)}')" title="Remove empty project row">✕</button>` : ''}
+                        <strong>📁 ${esc(r.projectName)}</strong>
+                        ${isStageMode ? `<span class="badge ${r.stageId ? 'b-cat' : 'b-todo'}" style="font-size:0.71rem;">${r.stageId ? `› ${esc(r.stageName)}` : 'No Stage'}</span>` : ''}
+                        ${canRemoveEmpty ? `<button type="button" class="btn btn-xs btn-ghost" style="color:var(--text-muted);padding:1px 5px;" onclick="removeProjectFromWeeklySummary('${weekInfo.start}', '${safeRowKey}', ${isStageMode ? 'true' : 'false'})" title="Remove empty row">✕</button>` : ''}
                       </div>
                     </td>
                     ${weekInfo.dates.map((d, dIdx) => {
@@ -11853,7 +12049,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
                         const tip = sec !== 0 ? `${r.name} on ${d.dateStr}: ${formatDuration(sec)}` : '';
                         return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}" title="${esc(tip)}">${sec !== 0 ? `<span>${(sec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
                       }
-                      if (isWeekend || r.key === '__unknown__') {
+                      if (isWeekend || r.projectId === '__unknown__') {
                         let wkHtml = '<span style="color:var(--text-muted);opacity:0.4;">—</span>';
                         if (budgetOnlyMode) {
                           if (cell.budSec > 0) wkHtml = `<span style="color:var(--budgeted);">${(cell.budSec / 3600).toFixed(2)}h</span>`;
@@ -11873,7 +12069,9 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
                             ${actSec !== 0 ? `<span class="tt-act-chip" title="Actual logged: ${formatDuration(actSec)}">${(actSec / 3600).toFixed(2)}h</span>` : ''}
                             <input type="number"
                               class="tt-bud-input ${budSec > 0 ? 'has-val' : ''}"
-                              data-tt-proj="${esc(r.key)}"
+                              data-tt-proj="${esc(r.projectId)}"
+                              data-tt-stage="${esc(r.stageId)}"
+                              data-tt-mode="${summaryMode}"
                               data-tt-date="${d.dateStr}"
                               data-saved-val="${budValStr}"
                               min="0" max="24" step="0.25"
@@ -11945,12 +12143,12 @@ function renderTimeWeeklySummary(weekInfo, projFilter, typeFilter = '') {
       ${canEditBudget ? `
         <div class="tt-summary-footer">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <select id="ttSummaryAddProjectSelect" style="width:auto;min-width:200px;max-width:280px;padding:5px 9px;font-size:0.82rem;" ${candidateProjects.length === 0 ? 'disabled' : ''}>
-              ${candidateProjects.length > 0
-                ? candidateProjects.map(p => `<option value="${p.id}">📁 ${p.isDefault ? '⭐ ' : ''}${esc(p.name)}</option>`).join('')
-                : `<option value="">All active projects shown</option>`}
+            <select id="ttSummaryAddProjectSelect" style="width:auto;min-width:220px;max-width:340px;padding:5px 9px;font-size:0.82rem;" ${candidateOptions.length === 0 ? 'disabled' : ''}>
+              ${candidateOptions.length > 0
+                ? candidateOptions.map(opt => `<option value="${esc(opt.value)}">${esc(opt.label)}</option>`).join('')
+                : `<option value="">${isStageMode ? 'All active project stages shown' : 'All active projects shown'}</option>`}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateProjects.length === 0 ? 'disabled' : ''}>+ Add Project</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateOptions.length === 0 ? 'disabled' : ''}>${isStageMode ? '+ Add Project + Stage' : '+ Add Project'}</button>
           </div>
           <div class="day-legend">
             <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual</span>
@@ -12006,6 +12204,13 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFil
         label: `📁 ${p ? p.name : 'Unknown Project'}`
       };
     }
+    if (groupBy === 'project_stage') {
+      const info = getTimeEntryStageInfo(entry);
+      return {
+        key: `${info.projectId}::${info.stageId}`,
+        label: `📁 ${info.projectName} › ${info.stageName}`
+      };
+    }
     if (groupBy === 'date') {
       const k = entry.effectiveDate || 'unknown';
       return {
@@ -12055,7 +12260,7 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, typeFil
     });
 
     const groups = Array.from(groupsMap.values());
-    if (groupBy === 'project') {
+    if (groupBy === 'project' || groupBy === 'project_stage') {
       groups.sort((a, b) => b.totalSec - a.totalSec || a.label.localeCompare(b.label));
     } else {
       groups.sort((a, b) => b.key.localeCompare(a.key));
@@ -12184,11 +12389,12 @@ function renderTimeTracker(el) {
           <select style="width:auto;min-width:155px;padding:6px 9px;font-size:0.82rem;" onchange="state.ui.timeGroupBy=this.value;render()" title="Group logged time entries">
             <option value="none" ${groupBy === 'none' ? 'selected' : ''}>Group: None</option>
             <option value="project" ${groupBy === 'project' ? 'selected' : ''}>Group by: Project</option>
+            <option value="project_stage" ${groupBy === 'project_stage' ? 'selected' : ''}>Group by: Project + Stage</option>
             <option value="date" ${groupBy === 'date' ? 'selected' : ''}>Group by: Date</option>
             <option value="week" ${groupBy === 'week' ? 'selected' : ''}>Group by: Week</option>
             <option value="month" ${groupBy === 'month' ? 'selected' : ''}>Group by: Month</option>
           </select>
-          ${(projFilter || typeFilter || groupBy !== 'none' || mode !== 'today' || timeOffset !== 0) ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.timeRange='today';state.ui.timeOffset=0;state.ui.timeProjectId='';state.ui.timeEntryType='';state.ui.timeGroupBy='none';render()">Reset</button>` : ''}
+          ${(projFilter || typeFilter || groupBy !== 'none' || state.ui.timeSummaryMode === 'project_stage' || mode !== 'today' || timeOffset !== 0) ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.timeRange='today';state.ui.timeOffset=0;state.ui.timeProjectId='';state.ui.timeEntryType='';state.ui.timeGroupBy='none';state.ui.timeSummaryMode='project';render()">Reset</button>` : ''}
         </div>
       </div>
     </div>
@@ -12231,12 +12437,16 @@ function openTimeEntryModal(entryId = null, presetDate = '') {
     </div>
     <form onsubmit="saveTimeEntryForm(event, '${e ? e.id : ''}')">
       <input type="hidden" id="teEntryType" value="${esc(currentType)}" />
-      <div class="form-row">
+      <div class="form-row-3">
         <div class="form-group">
           <label>Project *</label>
           <select id="teProject" required onchange="onTimeProjectChange(this.value)">
             ${state.projects.filter(p => !p.archived || p.id === defaultProjId).map(p => `<option value="${p.id}" ${defaultProjId === p.id ? 'selected' : ''}>📁 ${esc(p.name)}</option>`).join('')}
           </select>
+        </div>
+        <div class="form-group">
+          <label>Stage (optional)</label>
+          <select id="teStage"></select>
         </div>
         <div class="form-group">
           <label>Date *</label>
@@ -12287,11 +12497,24 @@ function openTimeEntryModal(entryId = null, presetDate = '') {
       </div>
     </form>
   `);
-  onTimeTaskChange(defaultTaskId, e?.subtaskId || '', e ? e.billable : null);
+  const initStageId = e ? getTimeEntryStageInfo(e).stageId : (getTask(defaultTaskId)?.stageId || '');
+  populateTimeStageDropdown(defaultProjId, initStageId);
+  onTimeTaskChange(defaultTaskId, e?.subtaskId || '', e ? e.billable : null, initStageId);
+}
+
+function populateTimeStageDropdown(projId, selectedStageId = '') {
+  const stageSel = document.getElementById('teStage');
+  if (!stageSel) return;
+  const p = projId ? getProject(projId) : null;
+  const stages = (p && Array.isArray(p.stages)) ? p.stages : [];
+  stageSel.innerHTML = `<option value="">No Stage</option>` + stages.map(s =>
+    `<option value="${s.id}" ${selectedStageId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`
+  ).join('');
 }
 
 function onTimeProjectChange(projId) {
   const p = getProject(projId);
+  populateTimeStageDropdown(projId, '');
   const taskSel = document.getElementById('teTask');
   if (taskSel && taskSel.value) {
     const curTask = getTask(taskSel.value);
@@ -12306,11 +12529,15 @@ function onTimeProjectChange(projId) {
   }
 }
 
-function onTimeTaskChange(taskId, selectedSubId = '', forceBillable = null) {
+function onTimeTaskChange(taskId, selectedSubId = '', forceBillable = null, preferredStageId = null) {
   const t = taskId ? getTask(taskId) : null;
   if (t) {
     const projSel = document.getElementById('teProject');
     if (projSel && t.projectId) projSel.value = t.projectId;
+    populateTimeStageDropdown(t.projectId, preferredStageId !== null ? preferredStageId : (t.stageId || ''));
+  } else if (preferredStageId !== null) {
+    const projId = document.getElementById('teProject')?.value || '';
+    populateTimeStageDropdown(projId, preferredStageId);
   }
   const subSel = document.getElementById('teSubtask');
   if (subSel) {
@@ -12346,8 +12573,10 @@ function saveTimeEntryForm(ev, entryId) {
     return;
   }
   const totalSec = sign * absSec;
+  const stageId = document.getElementById('teStage')?.value || (task ? (task.stageId || '') : '');
   const payload = {
     projectId: projId,
+    stageId,
     taskId,
     subtaskId,
     entryType,
@@ -17305,7 +17534,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.84';
+const CADENCE_VERSION = 'v1.85';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
