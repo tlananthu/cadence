@@ -1227,13 +1227,107 @@
     border-bottom: none;
   }
 
-  /* Time Tracker Groups */
+  /* Time Tracker Groups & Multi-Level Group By Bar */
+  .tt-groupby-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .tt-groupby-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1 1 260px;
+  }
+  .tt-groupby-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-right: 2px;
+    white-space: nowrap;
+  }
+  .tt-groupby-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px 3px 9px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid rgba(79, 70, 229, 0.28);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tt-groupby-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    transition: background 0.12s, color 0.12s;
+  }
+  .tt-groupby-chip-btn:hover {
+    background: var(--primary);
+    color: #fff;
+  }
+  .tt-groupby-chip-btn.is-remove:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+  .tt-groupby-sep {
+    color: var(--text-muted);
+    font-weight: 800;
+    font-size: 0.84rem;
+    user-select: none;
+  }
+  .tt-groupby-select {
+    width: auto !important;
+    min-width: 145px;
+    max-width: 200px;
+    padding: 4px 8px !important;
+    font-size: 0.79rem !important;
+    font-weight: 600;
+    border-radius: 7px !important;
+    border: 1px dashed var(--primary) !important;
+    background: var(--surface) !important;
+    color: var(--primary) !important;
+    cursor: pointer;
+  }
   .time-group-card {
     border: 1px solid var(--border);
     border-radius: 10px;
     margin-bottom: 14px;
     overflow: hidden;
     background: var(--surface);
+  }
+  .time-group-card.tt-group-nested {
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border-left: 3px solid var(--primary);
+  }
+  .time-group-card.tt-group-nested:last-child {
+    margin-bottom: 0;
   }
   .time-group-header {
     display: flex;
@@ -1245,6 +1339,57 @@
     background: var(--surface-2);
     border-bottom: 1px solid var(--border);
     font-size: 0.88rem;
+  }
+  .time-group-card.tt-group-nested > .time-group-header {
+    padding: 8px 12px;
+    font-size: 0.84rem;
+  }
+  .tt-group-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .tt-group-level-tag {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tt-group-children {
+    padding: 10px 12px;
+    background: var(--surface);
+  }
+  .tt-group-subtotal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+  }
+  .tt-grand-total-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 11px 14px;
+    margin-top: 4px;
+    border-radius: 9px;
+    background: var(--primary-soft);
+    border: 1px solid rgba(79, 70, 229, 0.28);
+    font-size: 0.85rem;
   }
   .time-group-meta {
     display: flex;
@@ -3399,7 +3544,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.88</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.89</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3436,7 +3581,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.88 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.89 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3779,7 +3924,7 @@ let state = {
     timeEnd: '',
     timeProjectId: '',
     timeIncludeBudgeted: true, // flip switch on Weekly Summary: true = Actual + Budgeted, false = Actuals only
-    timeGroupBy: 'none', // none | project | project_stage | date | week | month
+    timeGroupByList: [], // ordered array of: project | stage | task | task_subtask | date | week | month
     timeSummaryExtraColOpen: false, // true once '+' column is added between Project and Mon
     timeSummaryExtraCol: '', // '' | 'stage' | 'task' | 'task_subtask'
     timeSortBy: 'date', // date | project_task | stage | billable | duration | note
@@ -12850,7 +12995,157 @@ function formatHoursWithBudgetBadge(actualSec, budgetSec) {
   return `${actStr}h`;
 }
 
-function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupBy) {
+const TIME_GROUP_OPTIONS = [
+  { key: 'project',      label: 'Project',        icon: '📁', isChrono: false },
+  { key: 'stage',        label: 'Stage',          icon: '🏷️', isChrono: false },
+  { key: 'task',         label: 'Task',           icon: '✅', isChrono: false },
+  { key: 'task_subtask', label: 'Task + Subtask', icon: '↳',  isChrono: false },
+  { key: 'date',         label: 'Date',           icon: '📅', isChrono: true  },
+  { key: 'week',         label: 'Week',           icon: '🗓️', isChrono: true  },
+  { key: 'month',        label: 'Month',          icon: '📆', isChrono: true  }
+];
+const TIME_GROUP_OPTION_MAP = Object.fromEntries(TIME_GROUP_OPTIONS.map(o => [o.key, o]));
+
+function getTimeGroupByList() {
+  if (!Array.isArray(state.ui.timeGroupByList)) state.ui.timeGroupByList = [];
+  const seen = new Set();
+  const clean = [];
+  state.ui.timeGroupByList.forEach(k => {
+    if (TIME_GROUP_OPTION_MAP[k] && !seen.has(k)) {
+      seen.add(k);
+      clean.push(k);
+    }
+  });
+  if (clean.length !== state.ui.timeGroupByList.length) {
+    state.ui.timeGroupByList = clean;
+  }
+  return clean;
+}
+
+function addTimeGroupByLevel(dimKey) {
+  if (!TIME_GROUP_OPTION_MAP[dimKey]) return;
+  const list = getTimeGroupByList();
+  if (!list.includes(dimKey)) {
+    state.ui.timeGroupByList = [...list, dimKey];
+  }
+  render();
+}
+
+function removeTimeGroupByLevel(dimKey) {
+  const list = getTimeGroupByList();
+  state.ui.timeGroupByList = list.filter(k => k !== dimKey);
+  render();
+}
+
+function moveTimeGroupByLevel(idx, dir) {
+  const list = [...getTimeGroupByList()];
+  const target = idx + dir;
+  if (idx < 0 || idx >= list.length || target < 0 || target >= list.length) return;
+  const [moved] = list.splice(idx, 1);
+  list.splice(target, 0, moved);
+  state.ui.timeGroupByList = list;
+  render();
+}
+
+function clearTimeGroupByLevels() {
+  state.ui.timeGroupByList = [];
+  render();
+}
+
+function getTimeEntryGroupLevelMeta(entry, dimKey) {
+  const effDate = entry.effectiveDate || getEffectiveTimeEntryDate(entry.date);
+  if (dimKey === 'date') {
+    const k = effDate || 'unknown';
+    return { key: k, label: `📅 ${formatDateWithWeekday(k)}` };
+  }
+  if (dimKey === 'week') {
+    const wb = getWeekBucketForDate(effDate);
+    return { key: wb.key, label: `🗓️ ${wb.label}` };
+  }
+  if (dimKey === 'month') {
+    const mb = getMonthBucketForDate(effDate);
+    return { key: mb.key, label: `📆 ${mb.label}` };
+  }
+
+  const info = getTimeEntryTaskSubInfo(entry);
+  if (dimKey === 'project') {
+    return {
+      key: info.projectId || '__unknown__',
+      label: `📁 ${info.projectName}`
+    };
+  }
+  if (dimKey === 'stage') {
+    return {
+      key: info.stageId ? `st::${info.stageName.toLowerCase()}` : '__no_stage__',
+      label: `🏷️ ${info.stageId ? info.stageName : 'No Stage'}`
+    };
+  }
+  if (dimKey === 'task') {
+    if (info.task) {
+      return { key: info.task.id, label: `✅ ${info.task.title}` };
+    }
+    if (info.isDeletedTask) {
+      return { key: info.taskId, label: '✅ Deleted Task' };
+    }
+    return { key: '__project_level__', label: '✅ Project-level' };
+  }
+  if (dimKey === 'task_subtask') {
+    if (info.task) {
+      if (info.sub) {
+        const subLbl = info.isCalContainer
+          ? `📅 ${info.sub.title} (${info.task.title})`
+          : `✅ ${info.task.title} › ${info.sub.title}`;
+        return { key: `${info.task.id}::${info.sub.id}`, label: subLbl };
+      }
+      return { key: `${info.task.id}::`, label: `✅ ${info.task.title}` };
+    }
+    if (info.isDeletedTask) {
+      return { key: `${info.taskId}::`, label: '✅ Deleted Task' };
+    }
+    return { key: '__project_level__::', label: '✅ Project-level' };
+  }
+  return { key: '__all__', label: 'All' };
+}
+
+function renderTimeGroupByBarHtml(groupLevels) {
+  const remaining = TIME_GROUP_OPTIONS.filter(opt => !groupLevels.includes(opt.key));
+  const chipsHtml = groupLevels.map((dimKey, idx) => {
+    const opt = TIME_GROUP_OPTION_MAP[dimKey];
+    if (!opt) return '';
+    return `
+      ${idx > 0 ? '<span class="tt-groupby-sep">›</span>' : ''}
+      <span class="tt-groupby-chip">
+        <span>${opt.icon} ${esc(opt.label)}</span>
+        ${idx > 0 ? `<button type="button" class="tt-groupby-chip-btn" onclick="moveTimeGroupByLevel(${idx}, -1)" title="Move left (higher group level)">←</button>` : ''}
+        ${idx < groupLevels.length - 1 ? `<button type="button" class="tt-groupby-chip-btn" onclick="moveTimeGroupByLevel(${idx}, 1)" title="Move right (nested group level)">→</button>` : ''}
+        <button type="button" class="tt-groupby-chip-btn is-remove" onclick="removeTimeGroupByLevel('${dimKey}')" title="Remove ${esc(opt.label)} grouping">✕</button>
+      </span>
+    `;
+  }).join('');
+
+  return `
+    <div class="tt-groupby-bar">
+      <div class="tt-groupby-left">
+        <span class="tt-groupby-label">Group by:</span>
+        ${chipsHtml}
+        ${remaining.length > 0 ? `
+          <select class="tt-groupby-select" onchange="if(this.value){addTimeGroupByLevel(this.value);}" title="Add a grouping level to Logged Time Entries">
+            <option value="" selected>${groupLevels.length === 0 ? '+ Add group…' : '+ Add subgroup…'}</option>
+            ${remaining.map(opt => `<option value="${opt.key}">${opt.icon} ${esc(opt.label)}</option>`).join('')}
+          </select>
+        ` : ''}
+        ${groupLevels.length === 0 ? `<span style="font-size:0.76rem;color:var(--text-muted);">Flat list (add one or more levels to group &amp; subtotal)</span>` : ''}
+      </div>
+      ${groupLevels.length > 0 ? `<button type="button" class="btn btn-xs btn-ghost" onclick="clearTimeGroupByLevels()" title="Remove all grouping levels">Clear groups</button>` : ''}
+    </div>
+  `;
+}
+
+function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupLevelsInput) {
+  const groupLevels = Array.isArray(groupLevelsInput)
+    ? groupLevelsInput.filter(k => Boolean(TIME_GROUP_OPTION_MAP[k]))
+    : [];
+
   const rangeEntries = state.timeEntries
     .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
     .filter(e => {
@@ -12875,99 +13170,143 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, include
   const billBudgetSec = budgetedEntries.filter(e => e.billable).reduce((s, e) => s + (e.durationSeconds || 0), 0);
   const nonBillBudgetSec = budgetedEntries.filter(e => !e.billable).reduce((s, e) => s + (e.durationSeconds || 0), 0);
 
-  const getGroupMeta = (entry) => {
-    if (groupBy === 'project') {
-      const p = getProject(entry.projectId);
-      return {
-        key: entry.projectId || '__unknown__',
-        label: `📁 ${p ? p.name : 'Unknown Project'}`
-      };
-    }
-    if (groupBy === 'project_stage') {
-      const info = getTimeEntryStageInfo(entry);
-      return {
-        key: `${info.projectId}::${info.stageId}`,
-        label: `📁 ${info.projectName} › ${info.stageName}`
-      };
-    }
-    if (groupBy === 'date') {
-      const k = entry.effectiveDate || 'unknown';
-      return {
-        key: k,
-        label: `📅 ${formatDateWithWeekday(k)}`
-      };
-    }
-    if (groupBy === 'week') {
-      const wb = getWeekBucketForDate(entry.effectiveDate);
-      return {
-        key: wb.key,
-        label: `🗓️ ${wb.label}`
-      };
-    }
-    const mb = getMonthBucketForDate(entry.effectiveDate);
-    return {
-      key: mb.key,
-      label: `📆 ${mb.label}`
-    };
-  };
-
   let bodyHtml = '';
   if (entries.length === 0) {
     bodyHtml = `<div class="empty-state">No time entries match your filters. Try switching the date range or project filter, or log a new entry above.</div>`;
-  } else if (groupBy === 'none') {
+  } else if (groupLevels.length === 0) {
     bodyHtml = renderTimeEntriesTable(entries, { totalLabel: 'Total' });
   } else {
-    const groupsMap = new Map();
+    // Build recursive multi-level grouping tree
+    const rootChildren = new Map();
+
     entries.forEach(entry => {
-      const { key, label } = getGroupMeta(entry);
-      if (!groupsMap.has(key)) {
-        groupsMap.set(key, { key, label, items: [], totalSec: 0, billSec: 0, billBudgetSec: 0, nonBillBudgetSec: 0 });
+      const dur = entry.durationSeconds || 0;
+      const isBill = Boolean(entry.billable);
+      let curMap = rootChildren;
+
+      for (let d = 0; d < groupLevels.length; d++) {
+        const dimKey = groupLevels[d];
+        const opt = TIME_GROUP_OPTION_MAP[dimKey];
+        const { key, label } = getTimeEntryGroupLevelMeta(entry, dimKey);
+
+        if (!curMap.has(key)) {
+          curMap.set(key, {
+            dimKey,
+            dimLabel: opt.label,
+            isChrono: opt.isChrono,
+            key,
+            label,
+            depth: d,
+            entryCount: 0,
+            totalSec: 0,
+            billSec: 0,
+            billBudgetSec: 0,
+            nonBillBudgetSec: 0,
+            items: [],
+            childrenMap: new Map()
+          });
+        }
+        const node = curMap.get(key);
+        node.entryCount += 1;
+        node.totalSec += dur;
+        if (isBill) node.billSec += dur;
+        if (d === groupLevels.length - 1) {
+          node.items.push(entry);
+        }
+        curMap = node.childrenMap;
       }
-      const grp = groupsMap.get(key);
-      grp.items.push(entry);
-      grp.totalSec += (entry.durationSeconds || 0);
-      if (entry.billable) grp.billSec += (entry.durationSeconds || 0);
     });
 
+    // Roll budgeted hours into every matching group level along each budgeted entry's path
     budgetedEntries.forEach(bEntry => {
-      const { key } = getGroupMeta(bEntry);
-      const grp = groupsMap.get(key);
-      if (!grp) return;
       const dur = bEntry.durationSeconds || 0;
-      if (bEntry.billable) grp.billBudgetSec += dur;
-      else grp.nonBillBudgetSec += dur;
+      const isBill = Boolean(bEntry.billable);
+      let curMap = rootChildren;
+
+      for (let d = 0; d < groupLevels.length; d++) {
+        const { key } = getTimeEntryGroupLevelMeta(bEntry, groupLevels[d]);
+        const node = curMap.get(key);
+        if (!node) break;
+        if (isBill) node.billBudgetSec += dur;
+        else node.nonBillBudgetSec += dur;
+        curMap = node.childrenMap;
+      }
     });
 
-    const groups = Array.from(groupsMap.values());
-    if (groupBy === 'project' || groupBy === 'project_stage') {
-      groups.sort((a, b) => b.totalSec - a.totalSec || a.label.localeCompare(b.label));
-    } else {
-      groups.sort((a, b) => b.key.localeCompare(a.key));
-    }
+    const sortGroupNodes = (mapObj) => {
+      const arr = Array.from(mapObj.values());
+      if (arr.length <= 1) return arr;
+      if (arr[0].isChrono) {
+        arr.sort((a, b) => b.key.localeCompare(a.key));
+      } else {
+        arr.sort((a, b) => b.totalSec - a.totalSec || a.label.localeCompare(b.label));
+      }
+      return arr;
+    };
 
-    bodyHtml = groups.map(g => {
-      const gNonBill = g.totalSec - g.billSec;
-      const gBillTitle = g.billBudgetSec > 0
-        ? ` title="Actual Billable: ${(g.billSec / 3600).toFixed(2)}h / Budgeted Billable: ${(g.billBudgetSec / 3600).toFixed(2)}h"`
+    const renderGroupNodeHtml = (node) => {
+      const gNonBill = node.totalSec - node.billSec;
+      const gBillTitle = node.billBudgetSec > 0
+        ? ` title="Actual Billable: ${(node.billSec / 3600).toFixed(2)}h / Budgeted Billable: ${(node.billBudgetSec / 3600).toFixed(2)}h"`
         : '';
-      const gNonBillTitle = g.nonBillBudgetSec > 0
-        ? ` title="Actual Non-billable: ${(gNonBill / 3600).toFixed(2)}h / Budgeted Non-billable: ${(g.nonBillBudgetSec / 3600).toFixed(2)}h"`
+      const gNonBillTitle = node.nonBillBudgetSec > 0
+        ? ` title="Actual Non-billable: ${(gNonBill / 3600).toFixed(2)}h / Budgeted Non-billable: ${(node.nonBillBudgetSec / 3600).toFixed(2)}h"`
         : '';
+      const isLeaf = node.depth === groupLevels.length - 1;
+      const childNodes = isLeaf ? [] : sortGroupNodes(node.childrenMap);
+
       return `
-        <div class="time-group-card">
+        <div class="time-group-card ${node.depth > 0 ? 'tt-group-nested' : ''}" data-group-depth="${node.depth}">
           <div class="time-group-header">
-            <strong>${esc(g.label)}</strong>
+            <div class="tt-group-title-wrap">
+              <span class="tt-group-level-tag">${esc(node.dimLabel)}</span>
+              <strong>${esc(node.label)}</strong>
+            </div>
             <div class="time-group-meta">
-              <span class="badge b-todo">${g.items.length} ${g.items.length === 1 ? 'entry' : 'entries'}</span>
-              <span class="badge b-billable"${gBillTitle}>Billable: ${formatHoursWithBudgetBadge(g.billSec, g.billBudgetSec)}</span>
-              ${(gNonBill !== 0 || g.nonBillBudgetSec > 0) ? `<span class="badge b-nonbillable"${gNonBillTitle}>Non-billable: ${formatHoursWithBudgetBadge(gNonBill, g.nonBillBudgetSec)}</span>` : ''}
-              <strong style="color:var(--text);">Total: ${formatDuration(g.totalSec)} (${(g.totalSec / 3600).toFixed(2)}h)</strong>
+              <span class="badge b-todo">${node.entryCount} ${node.entryCount === 1 ? 'entry' : 'entries'}</span>
+              <span class="badge b-billable"${gBillTitle}>Billable: ${formatHoursWithBudgetBadge(node.billSec, node.billBudgetSec)}</span>
+              ${(gNonBill !== 0 || node.nonBillBudgetSec > 0) ? `<span class="badge b-nonbillable"${gNonBillTitle}>Non-billable: ${formatHoursWithBudgetBadge(gNonBill, node.nonBillBudgetSec)}</span>` : ''}
+              <strong style="color:var(--text);">Total: ${formatDuration(node.totalSec)} (${(node.totalSec / 3600).toFixed(2)}h)</strong>
             </div>
           </div>
-          ${renderTimeEntriesTable(g.items, { totalLabel: 'Group Total' })}
+          ${isLeaf
+            ? renderTimeEntriesTable(node.items, { totalLabel: `${node.dimLabel} Total` })
+            : `
+              <div class="tt-group-children">
+                ${childNodes.map(renderGroupNodeHtml).join('')}
+              </div>
+              <div class="tt-group-subtotal-row">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong>${esc(node.dimLabel)} Total — ${esc(node.label)}</strong>
+                  <span style="color:var(--text-muted);">${node.entryCount} ${node.entryCount === 1 ? 'entry' : 'entries'} • ${childNodes.length} ${childNodes.length === 1 ? 'subgroup' : 'subgroups'}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span style="color:var(--success);font-weight:700;">${(node.billSec / 3600).toFixed(2)}h bill</span>
+                  ${gNonBill !== 0 ? `<span style="color:var(--text-muted);font-weight:600;">• ${(gNonBill / 3600).toFixed(2)}h non-bill</span>` : ''}
+                  <strong>${formatDuration(node.totalSec)} (${(node.totalSec / 3600).toFixed(2)}h)</strong>
+                </div>
+              </div>
+            `}
         </div>
       `;
-    }).join('');
+    };
+
+    const topGroups = sortGroupNodes(rootChildren);
+    const topDimLabel = TIME_GROUP_OPTION_MAP[groupLevels[0]].label;
+    bodyHtml = `
+      ${topGroups.map(renderGroupNodeHtml).join('')}
+      <div class="tt-grand-total-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>Grand Total</strong>
+          <span style="color:var(--text-muted);font-size:0.8rem;">${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} across ${topGroups.length} ${esc(topDimLabel)} ${topGroups.length === 1 ? 'group' : 'groups'}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.82rem;">
+          <span class="badge b-billable">Billable: ${formatHoursWithBudgetBadge(billSec, billBudgetSec)}</span>
+          ${(nonBillSec !== 0 || nonBillBudgetSec > 0) ? `<span class="badge b-nonbillable">Non-billable: ${formatHoursWithBudgetBadge(nonBillSec, nonBillBudgetSec)}</span>` : ''}
+          <strong>${formatDuration(totalSec)} (${(totalSec / 3600).toFixed(2)}h)</strong>
+        </div>
+      </div>
+    `;
   }
 
   const billBadgeTitle = billBudgetSec > 0
@@ -12987,6 +13326,7 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, include
           <strong>Total: ${formatDuration(totalSec)} (${(totalSec / 3600).toFixed(2)}h)</strong>
         </div>
       </div>
+      ${renderTimeGroupByBarHtml(groupLevels)}
       ${bodyHtml}
     </div>
   `;
@@ -13004,8 +13344,8 @@ function refreshTimeTrackerLowerSections() {
   const weekInfo = getTimeTrackerWeekInfoForDate(summaryRefDate);
   const projFilter = state.ui.timeProjectId || '';
   const includeBudgeted = state.ui.timeIncludeBudgeted !== false;
-  const groupBy = state.ui.timeGroupBy || 'none';
-  wrap.innerHTML = buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupBy);
+  const groupLevels = getTimeGroupByList();
+  wrap.innerHTML = buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupLevels);
 }
 
 function renderTimeTracker(el) {
@@ -13019,7 +13359,7 @@ function renderTimeTracker(el) {
   const weekInfo = getTimeTrackerWeekInfoForDate(summaryRefDate);
   const projFilter = state.ui.timeProjectId || '';
   const includeBudgeted = state.ui.timeIncludeBudgeted !== false;
-  const groupBy = state.ui.timeGroupBy || 'none';
+  const groupLevels = getTimeGroupByList();
   const extraColOpen = Boolean(state.ui.timeSummaryExtraColOpen);
   const sortBy = state.ui.timeSortBy || 'date';
   const sortDir = state.ui.timeSortDir || 'desc';
@@ -13031,7 +13371,7 @@ function renderTimeTracker(el) {
   const hasFiltersToReset = Boolean(
     projFilter ||
     !includeBudgeted ||
-    groupBy !== 'none' ||
+    groupLevels.length > 0 ||
     extraColOpen ||
     sortBy !== 'date' ||
     sortDir !== 'desc' ||
@@ -13073,15 +13413,7 @@ function renderTimeTracker(el) {
             <option value="">All Projects</option>
             ${state.projects.map(p => `<option value="${p.id}" ${projFilter === p.id ? 'selected' : ''}>📁 ${esc(p.name)}</option>`).join('')}
           </select>
-          <select style="width:auto;min-width:155px;padding:6px 9px;font-size:0.82rem;" onchange="state.ui.timeGroupBy=this.value;render()" title="Group logged time entries">
-            <option value="none" ${groupBy === 'none' ? 'selected' : ''}>Group: None</option>
-            <option value="project" ${groupBy === 'project' ? 'selected' : ''}>Group by: Project</option>
-            <option value="project_stage" ${groupBy === 'project_stage' ? 'selected' : ''}>Group by: Project + Stage</option>
-            <option value="date" ${groupBy === 'date' ? 'selected' : ''}>Group by: Date</option>
-            <option value="week" ${groupBy === 'week' ? 'selected' : ''}>Group by: Week</option>
-            <option value="month" ${groupBy === 'month' ? 'selected' : ''}>Group by: Month</option>
-          </select>
-          ${hasFiltersToReset ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.timeRange='today';state.ui.timeOffset=0;state.ui.timeProjectId='';state.ui.timeIncludeBudgeted=true;state.ui.timeGroupBy='none';state.ui.timeSummaryExtraColOpen=false;state.ui.timeSummaryExtraCol='';state.ui.timeSortBy='date';state.ui.timeSortDir='desc';render()">Reset</button>` : ''}
+          ${hasFiltersToReset ? `<button type="button" class="btn btn-xs btn-ghost" onclick="state.ui.timeRange='today';state.ui.timeOffset=0;state.ui.timeProjectId='';state.ui.timeIncludeBudgeted=true;state.ui.timeGroupByList=[];state.ui.timeSummaryExtraColOpen=false;state.ui.timeSummaryExtraCol='';state.ui.timeSortBy='date';state.ui.timeSortDir='desc';render()">Reset</button>` : ''}
         </div>
       </div>
     </div>
@@ -13089,7 +13421,7 @@ function renderTimeTracker(el) {
     ${renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted)}
 
     <div id="ttLowerSections">
-      ${buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupBy)}
+      ${buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, includeBudgeted, groupLevels)}
     </div>
   `;
 }
@@ -18221,7 +18553,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.88';
+const CADENCE_VERSION = 'v1.89';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
