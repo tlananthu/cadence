@@ -1465,11 +1465,30 @@
     font-weight: 700;
     color: var(--success);
     background: var(--success-soft);
+    border: 1px solid transparent;
     border-radius: 999px;
     padding: 2px 6px;
     line-height: 1.25;
     white-space: nowrap;
+    font-family: inherit;
     font-variant-numeric: tabular-nums;
+  }
+  button.tt-act-chip.tt-act-copyable {
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s, transform 0.1s;
+  }
+  button.tt-act-chip.tt-act-copyable:hover {
+    background: var(--success);
+    color: #fff;
+    border-color: var(--success);
+  }
+  button.tt-act-chip.tt-act-copyable:active {
+    transform: scale(0.96);
+  }
+  button.tt-act-chip.tt-act-copyable.copied {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
   }
   .tt-bud-input {
     width: 54px !important;
@@ -3353,7 +3372,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.86</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.87</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3390,7 +3409,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.86 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.87 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -5075,10 +5094,18 @@ function teardownActiveModalAutosave({ flush = false, skipRender = false } = {})
     ctx.formEl.removeEventListener('input', ctx.onFormEvent);
     ctx.formEl.removeEventListener('change', ctx.onFormEvent);
   }
+  const shouldSyncFinalAssignees = Boolean(flush && ctx.hasSaved && (ctx.type === 'task' || ctx.type === 'subtask'));
   if (ctx.hasSaved && !skipRender) {
     pendingRenderAfterModal = true;
   }
   activeModalAutosave = null;
+  if (shouldSyncFinalAssignees) {
+    const prevCount = Array.isArray(state.assignees) ? state.assignees.length : 0;
+    syncAssigneesFromTasks();
+    if ((state.assignees || []).length !== prevCount) {
+      saveState();
+    }
+  }
 }
 
 function performNoteAutosave(ctx, { synchronous = false } = {}) {
@@ -5211,7 +5238,7 @@ async function recoverPendingAutosavedNoteIfAny() {
   }
 }
 
-function buildSubtasksFromTaskModalGrid(existingTask, defaultCategory) {
+function buildSubtasksFromTaskModalGrid(existingTask, defaultCategory, { registerAssignees = false } = {}) {
   const domGridRows = document.querySelectorAll('#tSubtaskGridRows .modal-subtask-grid-row');
   if (domGridRows.length > 0 && Array.isArray(tempTaskSubtaskRows)) {
     domGridRows.forEach((rowEl, idx) => {
@@ -5241,7 +5268,7 @@ function buildSubtasksFromTaskModalGrid(existingTask, defaultCategory) {
       const orig = (r.id && existingTask)
         ? (existingTask.subtasks || []).find(s => s.id === r.id)
         : null;
-      if (cleanAssignee) ensureAssigneeRecord(cleanAssignee);
+      if (registerAssignees && cleanAssignee) ensureAssigneeRecord(cleanAssignee);
       if (orig) {
         const finalDesc = (r.origPlainDesc !== undefined && cleanDesc === r.origPlainDesc)
           ? (orig.description || '')
@@ -5332,7 +5359,7 @@ function performTaskAutosave(ctx) {
     ctx.entityId = created.id;
   }
 
-  if (payload.assignee) ensureAssigneeRecord(payload.assignee);
+  // Defer assignee directory registration until explicit Save or modal close so typing a name doesn't create partial entries
   saveState();
 
   ctx.dirty = false;
@@ -5380,7 +5407,7 @@ function performSubtaskAutosave(ctx) {
     ctx.entityId = createdSub.id;
   }
 
-  if (payload.assignee) ensureAssigneeRecord(payload.assignee);
+  // Defer assignee directory registration until explicit Save or modal close so typing a name doesn't create partial entries
   syncCalendarContainerStatus(t);
   saveState();
 
@@ -6028,6 +6055,9 @@ function deleteProject(id) {
 function syncAssigneesFromTasks() {
   if (!Array.isArray(state.assignees)) state.assignees = [];
   const knownLower = new Set(state.assignees.map(a => (a.name || '').trim().toLowerCase()).filter(Boolean));
+  const activeTaskEditId = (activeModalAutosave && activeModalAutosave.type === 'task') ? activeModalAutosave.entityId : '';
+  const activeSubParentId = (activeModalAutosave && activeModalAutosave.type === 'subtask') ? activeModalAutosave.parentTaskId : '';
+  const activeSubId = (activeModalAutosave && activeModalAutosave.type === 'subtask') ? activeModalAutosave.entityId : '';
   const addIfNew = (rawName) => {
     const clean = (rawName || '').trim();
     if (!clean) return;
@@ -6038,8 +6068,12 @@ function syncAssigneesFromTasks() {
     }
   };
   state.tasks.forEach(t => {
+    if (activeTaskEditId && t.id === activeTaskEditId) return;
     addIfNew(t.assignee);
-    (t.subtasks || []).forEach(s => addIfNew(s.assignee));
+    (t.subtasks || []).forEach(s => {
+      if (activeSubParentId && t.id === activeSubParentId && activeSubId && s.id === activeSubId) return;
+      addIfNew(s.assignee);
+    });
   });
 }
 
@@ -7911,7 +7945,7 @@ function saveTaskForm(e, taskId) {
       recurrence: document.getElementById('tRecurrence')?.value || 'none'
     };
 
-    const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, payload.category || 'Administrative');
+    const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, payload.category || 'Administrative', { registerAssignees: true });
 
     if (!Array.isArray(state.tasks)) state.tasks = [];
 
@@ -11834,15 +11868,158 @@ function removeProjectFromWeeklySummary(weekStart, rowKey, mode = 'project') {
   render();
 }
 
-function renderWeeklyRowTotalHtml(actSec, budSec, includeBudgeted = true) {
+function stripProjectTitleFromTaskName(rawTitle, proj) {
+  const clean = String(rawTitle || '').trim();
+  if (!clean) return '';
+  if (!proj) return clean;
+  if (typeof extractTaskCandidateFromEventTitle === 'function') {
+    const stripped = extractTaskCandidateFromEventTitle(clean, proj);
+    if (stripped) return stripped;
+  }
+  return clean;
+}
+
+function collectDistinctTaskNamesForTimeScope({
+  projectId = '',
+  stageId = '',
+  taskId = '',
+  subtaskId = '',
+  mode = 'project',
+  dateStr = '',
+  weekStart = '',
+  weekEnd = ''
+} = {}) {
+  const names = [];
+  const seen = new Set();
+
+  (state.timeEntries || []).forEach(e => {
+    if (getTimeEntryType(e) === 'budgeted') return;
+    const effDate = getEffectiveTimeEntryDate(e.date);
+    if (dateStr) {
+      if (effDate !== dateStr) return;
+    } else if (weekStart && weekEnd) {
+      if (effDate < weekStart || effDate > weekEnd) return;
+    }
+
+    const eProjId = e.projectId || '__unknown__';
+    if (projectId && eProjId !== projectId) return;
+
+    const info = getTimeEntryTaskSubInfo(e);
+    if (mode === 'stage' && info.stageId !== stageId) return;
+    if (mode === 'task' && info.taskId !== taskId) return;
+    if (mode === 'task_subtask' && (info.taskId !== taskId || info.subtaskId !== subtaskId)) return;
+
+    let candidate = '';
+    if (info.task && info.isCalContainer) {
+      candidate = info.sub ? info.sub.title : (e.note || '');
+    } else if (info.task) {
+      candidate = info.task.title;
+    } else {
+      candidate = String(e.note || '')
+        .replace(/^Calendar session:\s*/i, '')
+        .replace(/^Subtask:\s*/i, '')
+        .trim();
+    }
+
+    const cleaned = stripProjectTitleFromTaskName(candidate, info.proj);
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      names.push(cleaned);
+    }
+  });
+
+  return names;
+}
+
+function copyActualHoursTasks(event, btnEl) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  if (!btnEl) return;
+
+  const names = collectDistinctTaskNamesForTimeScope({
+    projectId: btnEl.dataset.ttProj || '',
+    stageId: btnEl.dataset.ttStage || '',
+    taskId: btnEl.dataset.ttTask || '',
+    subtaskId: btnEl.dataset.ttSubtask || '',
+    mode: btnEl.dataset.ttMode || 'project',
+    dateStr: btnEl.dataset.ttDate || '',
+    weekStart: btnEl.dataset.ttWeekStart || '',
+    weekEnd: btnEl.dataset.ttWeekEnd || ''
+  });
+
+  if (names.length === 0) {
+    showToast('No task names found for these actual hours');
+    return;
+  }
+
+  const text = names.join('\n');
+  const onDone = () => {
+    btnEl.classList.add('copied');
+    clearTimeout(btnEl._copyTimer);
+    btnEl._copyTimer = setTimeout(() => {
+      btnEl.classList.remove('copied');
+    }, 1200);
+    if (names.length === 1) {
+      showToast(`📋 Copied task: ${names[0]}`);
+    } else {
+      showToast(`📋 Copied ${names.length} distinct tasks to clipboard`);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onDone).catch(() => {
+      fallbackCopyText(text);
+      onDone();
+    });
+  } else {
+    fallbackCopyText(text);
+    onDone();
+  }
+}
+
+function buildActualHoursCopyBtn(actSec, {
+  projectId = '',
+  stageId = '',
+  taskId = '',
+  subtaskId = '',
+  mode = 'project',
+  dateStr = '',
+  weekStart = '',
+  weekEnd = '',
+  suffixHtml = ''
+} = {}) {
+  const hrsText = `${(actSec / 3600).toFixed(2)}h`;
+  const scopeDesc = dateStr ? `on ${dateStr}` : 'this week';
+  const tip = `Actual logged ${scopeDesc}: ${formatDuration(actSec)} • Click to copy distinct task names`;
+  return `<button type="button" class="tt-act-chip tt-act-copyable"
+    data-tt-proj="${esc(projectId)}"
+    data-tt-stage="${esc(stageId)}"
+    data-tt-task="${esc(taskId)}"
+    data-tt-subtask="${esc(subtaskId)}"
+    data-tt-mode="${esc(mode)}"
+    data-tt-date="${esc(dateStr)}"
+    data-tt-week-start="${esc(weekStart)}"
+    data-tt-week-end="${esc(weekEnd)}"
+    onclick="copyActualHoursTasks(event, this)"
+    title="${esc(tip)}">${hrsText}${suffixHtml}</button>`;
+}
+
+function renderWeeklyRowTotalHtml(actSec, budSec, includeBudgeted = true, copyMeta = null) {
+  const actHtml = actSec !== 0
+    ? (copyMeta ? buildActualHoursCopyBtn(actSec, copyMeta) : `<span>${(actSec / 3600).toFixed(2)}h</span>`)
+    : '';
   if (!includeBudgeted) {
-    return actSec !== 0 ? `<div>${(actSec / 3600).toFixed(2)}h</div>` : `<div style="opacity:0.45;">0.00h</div>`;
+    return actSec !== 0 ? `<div>${actHtml}</div>` : `<div style="opacity:0.45;">0.00h</div>`;
   }
   if (actSec !== 0 && budSec > 0) {
-    return `<div>${(actSec / 3600).toFixed(2)}h <span class="tt-tot-lbl">act</span></div><div class="tt-cell-sub" style="color:var(--budgeted);font-weight:700;">🔮 ${(budSec / 3600).toFixed(2)}h bud</div>`;
+    return `<div>${actHtml} <span class="tt-tot-lbl">act</span></div><div class="tt-cell-sub" style="color:var(--budgeted);font-weight:700;">🔮 ${(budSec / 3600).toFixed(2)}h bud</div>`;
   }
   if (actSec !== 0) {
-    return `<div>${(actSec / 3600).toFixed(2)}h</div>`;
+    return `<div>${actHtml}</div>`;
   }
   if (budSec > 0) {
     return `<div style="color:var(--budgeted);">🔮 ${(budSec / 3600).toFixed(2)}h <span class="tt-tot-lbl">bud</span></div>`;
@@ -12038,10 +12215,19 @@ function recalcWeeklySummaryTotalsDOM() {
 
     const rowTotalEl = document.getElementById(`ttRowTotal_${rowIdx}`);
     if (rowTotalEl) {
-      rowTotalEl.innerHTML = renderWeeklyRowTotalHtml(rowAct, rowBud, includeBudgeted);
+      const rowCopyMeta = {
+        projectId: tr.dataset.ttRowProj || '',
+        stageId: tr.dataset.ttRowStage || '',
+        taskId: tr.dataset.ttRowTask || '',
+        subtaskId: tr.dataset.ttRowSubtask || '',
+        mode: table.dataset.summaryMode || 'project',
+        weekStart: table.dataset.weekStart || '',
+        weekEnd: table.dataset.weekEnd || ''
+      };
+      rowTotalEl.innerHTML = renderWeeklyRowTotalHtml(rowAct, rowBud, includeBudgeted, rowCopyMeta);
       rowTotalEl.title = includeBudgeted
-        ? `Actual: ${(rowAct / 3600).toFixed(2)}h | Budgeted: ${(rowBud / 3600).toFixed(2)}h`
-        : `Actual: ${(rowAct / 3600).toFixed(2)}h`;
+        ? `Actual: ${(rowAct / 3600).toFixed(2)}h (click to copy tasks) | Budgeted: ${(rowBud / 3600).toFixed(2)}h`
+        : `Actual: ${(rowAct / 3600).toFixed(2)}h (click to copy tasks)`;
     }
   });
 
@@ -12433,7 +12619,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
       </div>
 
       <div class="table-wrap">
-        <table class="tt-summary-table" id="ttWeeklySummaryTable" data-week-start="${weekInfo.start}" data-dates="${datesCsv}" data-include-budgeted="${includeBudgeted ? '1' : '0'}" data-summary-mode="${activeMode}">
+        <table class="tt-summary-table" id="ttWeeklySummaryTable" data-week-start="${weekInfo.start}" data-week-end="${weekInfo.end}" data-dates="${datesCsv}" data-include-budgeted="${includeBudgeted ? '1' : '0'}" data-summary-mode="${activeMode}">
           <thead>
             <tr>
               <th>
@@ -12476,7 +12662,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
               const safeRowKey = esc(r.key).replace(/'/g, "\\'");
               const isReadOnlyBud = r.projectId === '__unknown__' || r.isDeletedTask;
               return `
-                <tr data-tt-row-proj="${esc(r.projectId)}" data-tt-row-stage="${esc(r.stageId)}" data-tt-row-idx="${rIdx}">
+                <tr data-tt-row-proj="${esc(r.projectId)}" data-tt-row-stage="${esc(r.stageId)}" data-tt-row-task="${esc(r.taskId)}" data-tt-row-subtask="${esc(r.subtaskId)}" data-tt-row-idx="${rIdx}">
                   <td>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       <strong>📁 ${esc(r.projectName)}</strong>
@@ -12488,15 +12674,23 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
                     const cell = r.days[d.dateStr] || { actSec: 0, budSec: 0, billSec: 0 };
                     const isWeekend = dIdx >= 5;
                     const isTod = d.dateStr === today;
+                    const dayCopyMeta = {
+                      projectId: r.projectId,
+                      stageId: r.stageId,
+                      taskId: r.taskId,
+                      subtaskId: r.subtaskId,
+                      mode: activeMode,
+                      dateStr: d.dateStr
+                    };
                     if (!includeBudgeted) {
                       const sec = cell.actSec;
-                      const tip = sec !== 0 ? `${r.name} on ${d.dateStr}: ${formatDuration(sec)}` : '';
-                      return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${sec}" data-tt-bud-sec="0" title="${esc(tip)}">${sec !== 0 ? `<span>${(sec / 3600).toFixed(2)}h</span>` : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
+                      const tip = sec !== 0 ? `${r.name} on ${d.dateStr}: ${formatDuration(sec)} • Click to copy distinct task names` : '';
+                      return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${sec}" data-tt-bud-sec="0" title="${esc(tip)}">${sec !== 0 ? buildActualHoursCopyBtn(sec, dayCopyMeta) : '<span style="color:var(--text-muted);opacity:0.45;">—</span>'}</td>`;
                     }
                     if (isWeekend || isReadOnlyBud) {
                       let wkHtml = '<span style="color:var(--text-muted);opacity:0.4;">—</span>';
                       if (cell.actSec !== 0 || cell.budSec > 0) {
-                        wkHtml = `${cell.actSec !== 0 ? `<div>${(cell.actSec / 3600).toFixed(2)}h</div>` : ''}${cell.budSec > 0 ? `<div class="tt-cell-sub" style="color:var(--budgeted);">🔮 ${(cell.budSec / 3600).toFixed(2)}h</div>` : ''}`;
+                        wkHtml = `${cell.actSec !== 0 ? `<div>${buildActualHoursCopyBtn(cell.actSec, dayCopyMeta)}</div>` : ''}${cell.budSec > 0 ? `<div class="tt-cell-sub" style="color:var(--budgeted);">🔮 ${(cell.budSec / 3600).toFixed(2)}h</div>` : ''}`;
                       }
                       return `<td class="${isTod ? 'is-today-col' : ''} ${isWeekend ? 'is-weekend-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${cell.actSec}" data-tt-bud-sec="${cell.budSec}">${wkHtml}</td>`;
                     }
@@ -12504,11 +12698,11 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
                     const budSec = cell.budSec;
                     const budHrs = budSec / 3600;
                     const budValStr = budSec > 0 ? String(Number(budHrs.toFixed(2))) : '';
-                    const tip = `${r.name} on ${d.dateStr}: Actual ${(actSec / 3600).toFixed(2)}h | Budgeted ${budHrs.toFixed(2)}h`;
+                    const tip = `${r.name} on ${d.dateStr}: Actual ${(actSec / 3600).toFixed(2)}h${actSec !== 0 ? ' (click to copy tasks)' : ''} | Budgeted ${budHrs.toFixed(2)}h`;
                     return `
                       <td class="${isTod ? 'is-today-col' : ''}" data-tt-cell-date="${d.dateStr}" data-tt-act-sec="${actSec}" data-tt-bud-sec="${budSec}" title="${esc(tip)}">
                         <div class="tt-matrix-cell-inner ${budSec > 0 ? 'has-bud' : ''}">
-                          ${actSec !== 0 ? `<span class="tt-act-chip" title="Actual logged: ${formatDuration(actSec)}">${(actSec / 3600).toFixed(2)}h</span>` : ''}
+                          ${actSec !== 0 ? buildActualHoursCopyBtn(actSec, dayCopyMeta) : ''}
                           <input type="number"
                             class="tt-bud-input ${budSec > 0 ? 'has-val' : ''}"
                             data-tt-row-key="${esc(r.key)}"
@@ -12530,8 +12724,16 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
                       </td>
                     `;
                   }).join('')}
-                  <td class="tt-row-total" id="ttRowTotal_${rIdx}" title="${esc(r.name)} — Actual: ${(r.actSec / 3600).toFixed(2)}h${includeBudgeted ? ` | Budgeted: ${(r.budSec / 3600).toFixed(2)}h` : ''}">
-                    ${renderWeeklyRowTotalHtml(r.actSec, r.budSec, includeBudgeted)}
+                  <td class="tt-row-total" id="ttRowTotal_${rIdx}" title="${esc(r.name)} — Actual: ${(r.actSec / 3600).toFixed(2)}h${r.actSec !== 0 ? ' (click to copy tasks)' : ''}${includeBudgeted ? ` | Budgeted: ${(r.budSec / 3600).toFixed(2)}h` : ''}">
+                    ${renderWeeklyRowTotalHtml(r.actSec, r.budSec, includeBudgeted, {
+                      projectId: r.projectId,
+                      stageId: r.stageId,
+                      taskId: r.taskId,
+                      subtaskId: r.subtaskId,
+                      mode: activeMode,
+                      weekStart: weekInfo.start,
+                      weekEnd: weekInfo.end
+                    })}
                   </td>
                 </tr>
               `;
@@ -12591,7 +12793,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
             <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateOptions.length === 0 ? 'disabled' : ''}>${esc(addBtnLabel)}</button>
           </div>
           <div class="day-legend">
-            <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual</span>
+            <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual (click to copy tasks)</span>
             <span><span class="day-legend-dot" style="background:var(--budgeted)"></span>Budgeted (Mon–Fri, auto-saves)</span>
           </div>
         </div>
@@ -17980,7 +18182,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.86';
+const CADENCE_VERSION = 'v1.87';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
