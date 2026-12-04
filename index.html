@@ -944,6 +944,33 @@
     width: 12px;
     height: 12px;
   }
+  .task-title-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+  .task-title-recurring-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1px solid rgba(79, 70, 229, 0.25);
+    background: var(--primary-soft);
+    color: var(--primary);
+    flex-shrink: 0;
+    vertical-align: middle;
+    line-height: 1;
+  }
+  .task-title-recurring-icon svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+    pointer-events: none;
+  }
   .rte-editor h3 { margin: 8px 0 4px; font-size: 1.05rem; }
   .rte-editor table, .rte-rendered table, .note-body table {
     width: 100%;
@@ -3372,7 +3399,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.87</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.88</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3409,7 +3436,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.87 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.88 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -4204,6 +4231,7 @@ function attachCodeCopyButtons(containerEl) {
 
 const RTE_COPY_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
 const RTE_CHECK_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const RTE_RECURRING_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>';
 
 function splitTrailingUrlPunctuation(rawUrl) {
   let url = String(rawUrl || '');
@@ -4352,10 +4380,21 @@ function getTaskCopyLabel(taskId) {
   return projName ? `${projName} - ${taskTitle}` : taskTitle;
 }
 
+function renderTaskRecurringIcon(task) {
+  if (!task || !task.recurrence || task.recurrence === 'none') return '';
+  const freq = String(task.recurrence).trim();
+  const freqLabel = freq.charAt(0).toUpperCase() + freq.slice(1);
+  return `<span class="task-title-recurring-icon" title="Recurring: ${esc(freqLabel)} (creates next occurrence when marked Done)" aria-label="Recurring task: ${esc(freqLabel)}">${RTE_RECURRING_ICON_SVG}</span>`;
+}
+
 function renderTaskTitleCopyBtn(taskId) {
   const label = getTaskCopyLabel(taskId);
   if (!label) return '';
-  return `<button type="button" class="task-title-copy-btn" draggable="false" onclick="copyTaskProjectTitle(event, '${taskId}', this)" title="Copy: ${esc(label)}" aria-label="Copy project and task title">${RTE_COPY_ICON_SVG}</button>`;
+  const task = getTask(taskId);
+  const copyBtnHtml = `<button type="button" class="task-title-copy-btn" draggable="false" onclick="copyTaskProjectTitle(event, '${taskId}', this)" title="Copy: ${esc(label)}" aria-label="Copy project and task title">${RTE_COPY_ICON_SVG}</button>`;
+  const recurringIconHtml = renderTaskRecurringIcon(task);
+  if (!recurringIconHtml) return copyBtnHtml;
+  return `<span class="task-title-icons">${copyBtnHtml}${recurringIconHtml}</span>`;
 }
 
 function copyTaskProjectTitle(event, taskId, btn) {
@@ -18182,7 +18221,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.87';
+const CADENCE_VERSION = 'v1.88';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
