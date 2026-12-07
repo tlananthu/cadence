@@ -3594,7 +3594,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.90</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.91</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3631,7 +3631,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.90 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.91 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -5700,8 +5700,51 @@ window.addEventListener('beforeunload', () => {
 });
 
 // ===================== MAIN RENDER ROUTER =====================
+let lastRenderedView = '';
+
+function captureScrollSnapshot() {
+  const detailPane = document.querySelector('.ms-todo-detail-pane');
+  const kanbanGrid = document.querySelector('.kanban-grid');
+  return {
+    view: state.ui.view,
+    scrollX: window.scrollX || document.documentElement.scrollLeft || 0,
+    scrollY: window.scrollY || document.documentElement.scrollTop || 0,
+    detailTaskId: detailPane ? (detailPane.dataset.todoTaskId || '') : '',
+    detailScrollTop: detailPane ? detailPane.scrollTop : null,
+    kanbanScrollLeft: kanbanGrid ? kanbanGrid.scrollLeft : null
+  };
+}
+
+function restoreScrollSnapshot(snap, { preserveDetailScroll = true } = {}) {
+  if (!snap) return;
+  const applyScroll = () => {
+    if (state.ui.view !== snap.view) return;
+    if (preserveDetailScroll && snap.detailScrollTop !== null && snap.detailTaskId) {
+      const nextDetail = document.querySelector('.ms-todo-detail-pane');
+      if (nextDetail && (nextDetail.dataset.todoTaskId || '') === snap.detailTaskId) {
+        nextDetail.scrollTop = snap.detailScrollTop;
+      }
+    }
+    if (snap.kanbanScrollLeft !== null) {
+      const nextKanban = document.querySelector('.kanban-grid');
+      if (nextKanban) nextKanban.scrollLeft = snap.kanbanScrollLeft;
+    }
+    window.scrollTo(snap.scrollX, snap.scrollY);
+  };
+  applyScroll();
+  requestAnimationFrame(applyScroll);
+}
+
 function render() {
   const el = document.getElementById('mainContent');
+  if (!el) return;
+  const isSameView = (lastRenderedView === state.ui.view);
+  const snap = isSameView ? captureScrollSnapshot() : null;
+  const prevMinHeight = el.style.minHeight;
+  if (isSameView && el.offsetHeight > 0) {
+    el.style.minHeight = `${el.offsetHeight}px`;
+  }
+
   switch (state.ui.view) {
     case 'today': renderToday(el); break;
     case 'projects': renderProjects(el); break;
@@ -5712,6 +5755,14 @@ function render() {
     case 'time': renderTimeTracker(el); break;
     case 'reports': renderReports(el); break;
     case 'settings': renderSettings(el); break;
+  }
+
+  lastRenderedView = state.ui.view;
+  if (isSameView) {
+    el.style.minHeight = prevMinHeight;
+    restoreScrollSnapshot(snap, { preserveDetailScroll: true });
+  } else {
+    el.style.minHeight = prevMinHeight;
   }
 }
 
@@ -7123,9 +7174,16 @@ function renderTaskViewContent(tasks) {
 function refreshTaskResults() {
   const box = document.getElementById('taskResultsContainer');
   if (!box) return;
+  const snap = captureScrollSnapshot();
+  const prevMinHeight = box.style.minHeight;
+  if (box.offsetHeight > 0) {
+    box.style.minHeight = `${box.offsetHeight}px`;
+  }
   const tasks = getFilteredTasks();
   box.innerHTML = renderTaskViewContent(tasks);
   highlightSearchInContainer(box, state.ui.taskFilters.search);
+  box.style.minHeight = prevMinHeight;
+  restoreScrollSnapshot(snap, { preserveDetailScroll: true });
 }
 
 function clearTaskFilters() {
@@ -7390,7 +7448,20 @@ function addQuickTodoSubtask(e, taskId) {
   saveState();
   render();
   showToast('Subtask added');
-  setTimeout(() => document.getElementById('todoQuickStepInput')?.focus(), 20);
+  requestAnimationFrame(() => {
+    const nextInp = document.getElementById('todoQuickStepInput');
+    const detailPane = document.querySelector('.ms-todo-detail-pane');
+    if (detailPane && nextInp) {
+      const paneRect = detailPane.getBoundingClientRect();
+      const inpRect = nextInp.getBoundingClientRect();
+      if (inpRect.bottom > paneRect.bottom - 12) {
+        detailPane.scrollTop += (inpRect.bottom - paneRect.bottom + 16);
+      }
+    }
+    if (nextInp) {
+      try { nextInp.focus({ preventScroll: true }); } catch (err) { nextInp.focus(); }
+    }
+  });
 }
 
 function renderTodoDueDateControl(taskId, subtaskId, dueDate, { isOverdue = false, isDueToday = false, asBadge = false } = {}) {
@@ -7509,7 +7580,7 @@ function openTodoDueDatePicker(event, btnEl, taskId, subtaskId = null) {
   }
 
   btnEl.parentNode.replaceChild(wrap, btnEl);
-  input.focus();
+  try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
   if (typeof input.showPicker === 'function') {
     try { input.showPicker(); } catch (e) {}
   }
@@ -7585,7 +7656,7 @@ function renderTodoView(tasks) {
     const tTeam = t.assignee ? ((tAssigneeMeta?.team || '').trim()) : getMyTeam();
 
     detailHtml = `
-      <aside class="ms-todo-detail-pane" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''}>
+      <aside class="ms-todo-detail-pane" data-todo-task-id="${esc(t.id)}" ${normalizeHighlightColor(t.color) ? `data-hl-card="${normalizeHighlightColor(t.color)}"` : ''}>
         <div class="ms-todo-detail-head">
           <button type="button" class="ms-todo-check ${isDone ? 'checked' : ''}"
             onclick="toggleTaskDone('${t.id}')"
@@ -18920,7 +18991,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.90';
+const CADENCE_VERSION = 'v1.91';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
