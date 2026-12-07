@@ -1734,12 +1734,62 @@
   .tt-summary-footer {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 12px;
     padding-top: 10px;
     border-top: 1px dashed var(--border);
+  }
+  .tt-summary-footer-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .cal-link-task-box {
+    background: var(--primary-soft);
+    border: 1px solid rgba(79, 70, 229, 0.28);
+    border-radius: 10px;
+    padding: 11px 13px;
+    margin-bottom: 14px;
+  }
+  .cal-link-task-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 4px;
+  }
+  .cal-link-task-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .cal-day-link-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid currentColor;
+    background: var(--surface);
+    color: inherit;
+    border-radius: 4px;
+    padding: 0 4px;
+    height: 17px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.85;
+    line-height: 1;
+    transition: opacity 0.12s, background 0.12s, color 0.12s;
+  }
+  .cal-day-link-btn:hover {
+    opacity: 1;
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
   }
   .day-legend {
     display: inline-flex;
@@ -3544,7 +3594,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.89</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.90</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3581,7 +3631,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.89 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.90 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -7190,6 +7240,7 @@ function renderTaskList(tasks) {
                       ${subRunning
                         ? `<button class="btn btn-xs btn-danger" onclick="stopActiveTimer()">⏹ Stop</button>`
                         : `<button class="btn btn-xs" onclick="startTimer('${t.id}','${sub.id}')">▶ Start</button>`}
+                      ${(isCalendarContainerTask(t) || sub.icsUid) ? `<button class="btn btn-xs" onclick="openLinkCalendarItemToTaskModal({ taskId: '${t.id}', subtaskId: '${sub.id}' })" title="Link this calendar item to an existing task">🔗 Link Task</button>` : ''}
                       <button class="btn btn-xs" onclick="openMoveSubtaskModal('${t.id}','${sub.id}')" title="Move this subtask to its own project as a standalone task">📁 Move</button>
                       <button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="deleteSubtask('${t.id}','${sub.id}')">✕</button>
                     </div>
@@ -8231,6 +8282,12 @@ function openSubtaskModal(taskId, subId = null) {
       <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
     </div>
     <p class="field-hint" style="margin-bottom:12px;">Parent task: <strong>${esc(t.title)}</strong></p>
+    ${(s && (isCalendarContainerTask(t) || s.icsUid)) ? renderLinkCalendarTaskPickerHtml({
+      prefix: 'subCalLink',
+      defaultProjectId: (!t.isCalendarInbox && t.projectId) ? t.projectId : '',
+      itemTitle: s.title,
+      onLinkExpr: `linkCalendarItemToExistingTask({ taskId: '${taskId}', subtaskId: '${s.id}', prefix: 'subCalLink' })`
+    }) : ''}
     <form onsubmit="saveSubtaskForm(event, '${taskId}', '${s ? s.id : ''}')">
       <div class="form-row">
         <div class="form-group">
@@ -8317,6 +8374,9 @@ function openSubtaskModal(taskId, subId = null) {
     </form>
   `);
   initRichEditorTableSupport('stDesc');
+  if (s && (isCalendarContainerTask(t) || s.icsUid)) {
+    refreshLinkCalendarTaskOptions('subCalLink');
+  }
   initModalAutosave({
     type: 'subtask',
     entityId: s ? s.id : '',
@@ -12022,6 +12082,93 @@ function pinWeeklySummaryRow(weekStart, mode, rowKey) {
   }
 }
 
+function shiftDateStrByDays(dateStr, deltaDays) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return formatLocalDate(new Date(y, m - 1, d + deltaDays));
+}
+
+function getPreviousWeekBudgetEntries(targetWeekStart, projFilter = '') {
+  const prevStart = shiftDateStrByDays(targetWeekStart, -7);
+  const prevEnd = shiftDateStrByDays(targetWeekStart, -1);
+  const entries = (state.timeEntries || [])
+    .map(e => ({ ...e, effectiveDate: getEffectiveTimeEntryDate(e.date) }))
+    .filter(e => {
+      if (getTimeEntryType(e) !== 'budgeted') return false;
+      if (Number(e.durationSeconds || 0) <= 0) return false;
+      if (e.effectiveDate < prevStart || e.effectiveDate > prevEnd) return false;
+      if (projFilter && e.projectId !== projFilter) return false;
+      return true;
+    });
+  const totalSec = entries.reduce((s, e) => s + (Number(e.durationSeconds || 0)), 0);
+  return { prevStart, prevEnd, entries, totalSec };
+}
+
+function copyBudgetFromPreviousWeek(targetWeekStart) {
+  if (!targetWeekStart) return;
+  const projFilter = state.ui.timeProjectId || '';
+  const activeMode = getActiveTimeSummaryMode();
+  const prev = getPreviousWeekBudgetEntries(targetWeekStart, projFilter);
+
+  if (prev.entries.length === 0) {
+    showToast(`No budgeted hours found in previous week (${prev.prevStart} – ${prev.prevEnd})`);
+    return;
+  }
+
+  const targetEnd = shiftDateStrByDays(targetWeekStart, 6);
+  const existingTargetEntries = (state.timeEntries || []).filter(e => {
+    if (getTimeEntryType(e) !== 'budgeted') return false;
+    const eff = getEffectiveTimeEntryDate(e.date);
+    if (eff < targetWeekStart || eff > targetEnd) return false;
+    if (projFilter && e.projectId !== projFilter) return false;
+    return true;
+  });
+
+  if (existingTargetEntries.length > 0) {
+    const existingSec = existingTargetEntries.reduce((s, e) => s + Number(e.durationSeconds || 0), 0);
+    const scopeLbl = projFilter ? ` for "${getProject(projFilter)?.name || 'this project'}"` : '';
+    const msg = `This week${scopeLbl} already has ${existingTargetEntries.length} budgeted entr${existingTargetEntries.length === 1 ? 'y' : 'ies'} (${(existingSec / 3600).toFixed(2)}h). Replace them with the previous week's budget (${(prev.totalSec / 3600).toFixed(2)}h)?`;
+    if (!confirm(msg)) return;
+    const dropIds = new Set(existingTargetEntries.map(e => e.id));
+    state.timeEntries = state.timeEntries.filter(e => !dropIds.has(e.id));
+  }
+
+  const createdEntries = [];
+  prev.entries.forEach(src => {
+    const targetDate = shiftDateStrByDays(src.effectiveDate, 7);
+    const cloned = {
+      id: uid('time'),
+      projectId: src.projectId,
+      stageId: src.stageId || '',
+      taskId: src.taskId || '',
+      subtaskId: src.subtaskId || null,
+      entryType: 'budgeted',
+      billable: Boolean(src.billable),
+      date: targetDate,
+      durationSeconds: Number(src.durationSeconds || 0),
+      note: src.note || 'Month-end budgeted'
+    };
+    createdEntries.push(cloned);
+
+    if (cloned.projectId && cloned.projectId !== '__unknown__') {
+      pinWeeklySummaryRow(targetWeekStart, 'project', cloned.projectId);
+      if (activeMode === 'stage') {
+        const stInfo = getTimeEntryStageInfo(cloned);
+        pinWeeklySummaryRow(targetWeekStart, 'stage', `${cloned.projectId}::${stInfo.stageId}`);
+      } else if (activeMode === 'task') {
+        pinWeeklySummaryRow(targetWeekStart, 'task', `${cloned.projectId}::${cloned.taskId || ''}`);
+      } else if (activeMode === 'task_subtask') {
+        pinWeeklySummaryRow(targetWeekStart, 'task_subtask', `${cloned.projectId}::${cloned.taskId || ''}::${cloned.subtaskId || ''}`);
+      }
+    }
+  });
+
+  state.timeEntries = [...createdEntries, ...state.timeEntries];
+  saveState();
+  render();
+  showToast(`📋 Copied ${createdEntries.length} budgeted entr${createdEntries.length === 1 ? 'y' : 'ies'} (${(prev.totalSec / 3600).toFixed(2)}h) from previous week`);
+}
+
 function addProjectToWeeklySummary(weekStart) {
   const sel = document.getElementById('ttSummaryAddProjectSelect');
   const rawVal = sel ? sel.value : '';
@@ -12772,6 +12919,14 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
       .map(p => ({ value: p.id, label: `📁 ${p.isDefault ? '⭐ ' : ''}${p.name}` }));
   }
 
+  const prevWeekBud = includeBudgeted
+    ? getPreviousWeekBudgetEntries(weekInfo.start, projFilter)
+    : { prevStart: '', prevEnd: '', entries: [], totalSec: 0 };
+  const prevWeekBudHrs = prevWeekBud.totalSec / 3600;
+  const copyPrevBtnTip = prevWeekBud.entries.length > 0
+    ? `Copy ${prevWeekBud.entries.length} budgeted entr${prevWeekBud.entries.length === 1 ? 'y' : 'ies'} (${prevWeekBudHrs.toFixed(2)}h) from ${prevWeekBud.prevStart} – ${prevWeekBud.prevEnd} into this week`
+    : `No budgeted hours found in previous week (${prevWeekBud.prevStart} – ${prevWeekBud.prevEnd})`;
+
   const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
   const modeTitleMap = {
     project: 'Projects × Dates',
@@ -12968,13 +13123,18 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
 
       ${includeBudgeted ? `
         <div class="tt-summary-footer">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <select id="ttSummaryAddProjectSelect" style="width:auto;min-width:220px;max-width:380px;padding:5px 9px;font-size:0.82rem;" ${candidateOptions.length === 0 ? 'disabled' : ''}>
-              ${candidateOptions.length > 0
-                ? candidateOptions.map(opt => `<option value="${esc(opt.value)}">${esc(opt.label)}</option>`).join('')
-                : `<option value="">${esc(emptyCandLabel)}</option>`}
-            </select>
-            <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateOptions.length === 0 ? 'disabled' : ''}>${esc(addBtnLabel)}</button>
+          <div class="tt-summary-footer-actions">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="ttSummaryAddProjectSelect" style="width:auto;min-width:220px;max-width:380px;padding:5px 9px;font-size:0.82rem;" ${candidateOptions.length === 0 ? 'disabled' : ''}>
+                ${candidateOptions.length > 0
+                  ? candidateOptions.map(opt => `<option value="${esc(opt.value)}">${esc(opt.label)}</option>`).join('')
+                  : `<option value="">${esc(emptyCandLabel)}</option>`}
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" onclick="addProjectToWeeklySummary('${weekInfo.start}')" ${candidateOptions.length === 0 ? 'disabled' : ''}>${esc(addBtnLabel)}</button>
+            </div>
+            <div>
+              <button type="button" class="btn btn-sm" onclick="copyBudgetFromPreviousWeek('${weekInfo.start}')" ${prevWeekBud.entries.length === 0 ? 'disabled' : ''} title="${esc(copyPrevBtnTip)}">📋 Copy Budget from Previous Week${prevWeekBudHrs > 0 ? ` (${prevWeekBudHrs.toFixed(2)}h)` : ''}</button>
+            </div>
           </div>
           <div class="day-legend">
             <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual (click to copy tasks)</span>
@@ -14318,7 +14478,8 @@ function collectCalendarItemsForDate(dateStr) {
           shortTitle: sub.title,
           time: sub.plannedStartTime || '',
           estHours: Number(sub.estimatedHours || 0),
-          status: sub.status
+          status: sub.status,
+          isCalendarUnmatched: Boolean(isCalendarContainerTask(t) || sub.icsUid)
         });
       }
     });
@@ -15512,6 +15673,9 @@ function renderCalendarDay(cur) {
             onchange="${checkHandler}"
             title="${esc(checkTitle)}" />` : ''}
           <span class="cal-day-block-title" style="${isAttended ? 'text-decoration:line-through;opacity:0.85;' : ''}" onclick="${clickAction}" title="${esc(blockTitleTip)}">${esc(labelText)}</span>
+          ${(blk.isCalendarUnmatched || blk.kind === 'ics-event') ? `<button type="button" class="cal-day-link-btn"
+            onclick="event.stopPropagation();openLinkCalendarItemToTaskModal(${blk.kind === 'ics-event' ? `{ eventId: '${blk.eventId}' }` : `{ taskId: '${blk.taskId}', subtaskId: '${blk.subtaskId}' }`})"
+            title="Not matched to a task yet — click to select an existing task">🔗 Task</button>` : ''}
           <span class="cal-dur-live" style="font-size:0.7rem;font-weight:700;white-space:nowrap;">${blk.time}–${endStr} • ${blk.effHours}h</span>
         </div>
         ${heightPx >= 36 ? `<div class="cal-day-block-meta">${sessionMetaPrefix}${statusTag}: <strong>${blk.effHours}h</strong>${planNote}</div>` : ''}
@@ -15637,9 +15801,202 @@ function calHandleDrop(event, targetDate, targetTime, el) {
   }
 }
 
+function getLinkableTasksForCalendar({ projectId = '', search = '' } = {}) {
+  const q = String(search || '').trim().toLowerCase();
+  return (state.tasks || [])
+    .filter(t => {
+      if (isCalendarContainerTask(t)) return false;
+      if (projectId && t.projectId !== projectId) return false;
+      if (q) {
+        const p = getProject(t.projectId);
+        const st = getStage(p, t.stageId);
+        const hay = `${t.title || ''} ${p?.name || ''} ${st?.name || ''} ${t.externalRef || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const aDone = a.status === 'Done' ? 1 : 0;
+      const bDone = b.status === 'Done' ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      const pa = getProject(a.projectId)?.name || '';
+      const pb = getProject(b.projectId)?.name || '';
+      if (pa !== pb) return pa.localeCompare(pb);
+      return (a.title || '').localeCompare(b.title || '');
+    });
+}
+
+function renderLinkCalendarTaskPickerHtml({ prefix = 'calLink', defaultProjectId = '', itemTitle = '', onLinkExpr = '' } = {}) {
+  const realProjects = (state.projects || [])
+    .filter(p => !p.archived && !p.isCalendarProject && (p.name || '').trim().toLowerCase() !== 'calendar')
+    .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.name.localeCompare(b.name));
+  const validDefaultProj = realProjects.some(p => p.id === defaultProjectId) ? defaultProjectId : '';
+
+  return `
+    <div class="cal-link-task-box">
+      <div class="cal-link-task-title">🔗 Link to Existing Task</div>
+      <div class="field-hint" style="margin-top:0;">This calendar item wasn't matched to a task automatically. Select an existing task so time logs directly to it.</div>
+      <div class="cal-link-task-controls">
+        <select id="${prefix}Proj" style="width:auto;min-width:165px;max-width:220px;padding:6px 8px;font-size:0.82rem;" onchange="refreshLinkCalendarTaskOptions('${prefix}')" title="Filter tasks by project">
+          <option value="">All Projects</option>
+          ${realProjects.map(p => `<option value="${p.id}" ${p.id === validDefaultProj ? 'selected' : ''}>📁 ${esc(p.name)}</option>`).join('')}
+        </select>
+        <input type="text" id="${prefix}Search" style="width:auto;flex:1 1 150px;min-width:140px;padding:6px 9px;font-size:0.82rem;" placeholder="🔍 Filter tasks..." oninput="refreshLinkCalendarTaskOptions('${prefix}')" />
+      </div>
+      <div class="cal-link-task-controls">
+        <select id="${prefix}Task" style="flex:1 1 260px;min-width:200px;padding:6px 9px;font-size:0.83rem;"></select>
+        <button type="button" id="${prefix}Btn" class="btn btn-sm btn-primary" onclick="${onLinkExpr}">🔗 Link to Task</button>
+      </div>
+    </div>
+  `;
+}
+
+function refreshLinkCalendarTaskOptions(prefix = 'calLink') {
+  const projSel = document.getElementById(`${prefix}Proj`);
+  const searchInp = document.getElementById(`${prefix}Search`);
+  const taskSel = document.getElementById(`${prefix}Task`);
+  const btn = document.getElementById(`${prefix}Btn`);
+  if (!taskSel) return;
+
+  const projectId = projSel ? projSel.value : '';
+  const search = searchInp ? searchInp.value : '';
+  const prevVal = taskSel.value;
+  const tasks = getLinkableTasksForCalendar({ projectId, search });
+
+  if (tasks.length === 0) {
+    taskSel.innerHTML = `<option value="">No matching tasks found</option>`;
+    taskSel.disabled = true;
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  taskSel.disabled = false;
+  if (btn) btn.disabled = false;
+  const showProjPrefix = !projectId;
+  taskSel.innerHTML = tasks.map(t => {
+    const p = getProject(t.projectId);
+    const st = getStage(p, t.stageId);
+    const projPart = showProjPrefix && p ? `[${p.name}] ` : '';
+    const stPart = st ? ` (${st.name})` : '';
+    const donePart = t.status === 'Done' ? ' ✓ Done' : '';
+    return `<option value="${t.id}" ${t.id === prevVal ? 'selected' : ''}>${esc(projPart + t.title + stPart + donePart)}</option>`;
+  }).join('');
+}
+
+function openLinkCalendarItemToTaskModal({ taskId = '', subtaskId = '', eventId = '' } = {}) {
+  let itemTitle = '';
+  let dateLabel = '';
+  let defaultProjectId = '';
+
+  if (eventId) {
+    const ev = (state.calendarEvents || []).find(x => x.id === eventId);
+    if (!ev) return;
+    itemTitle = ev.title || 'Calendar Event';
+    dateLabel = `${ev.date || ''}${ev.startTime ? ` • ${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}` : ''}`;
+    const guessedProj = matchProjectByTitlePrefix(itemTitle);
+    defaultProjectId = ev.projectId || (guessedProj ? guessedProj.id : '');
+  } else if (taskId && subtaskId) {
+    const t = getTask(taskId);
+    const sub = t ? (t.subtasks || []).find(s => s.id === subtaskId) : null;
+    if (!t || !sub) return;
+    itemTitle = sub.title || 'Calendar Event';
+    dateLabel = `${sub.plannedDate || ''}${sub.plannedStartTime ? ` • ${sub.plannedStartTime}` : ''}${sub.estimatedHours ? ` (${sub.estimatedHours}h)` : ''}`;
+    defaultProjectId = (!t.isCalendarInbox && t.projectId) ? t.projectId : (matchProjectByTitlePrefix(itemTitle)?.id || '');
+  } else {
+    return;
+  }
+
+  const onLinkExpr = eventId
+    ? `linkCalendarItemToExistingTask({ eventId: '${eventId}', prefix: 'quickCalLink' })`
+    : `linkCalendarItemToExistingTask({ taskId: '${taskId}', subtaskId: '${subtaskId}', prefix: 'quickCalLink' })`;
+
+  openModal(`
+    <div class="modal-header">
+      <h3>🔗 Link Calendar Item to Existing Task</h3>
+      <button class="btn btn-xs btn-ghost" onclick="closeModal()">✕</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <div style="font-weight:700;font-size:0.96rem;">📆 ${esc(itemTitle)}</div>
+      ${dateLabel ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">${esc(dateLabel)}</div>` : ''}
+    </div>
+    ${renderLinkCalendarTaskPickerHtml({
+      prefix: 'quickCalLink',
+      defaultProjectId,
+      itemTitle,
+      onLinkExpr
+    })}
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm" onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+  refreshLinkCalendarTaskOptions('quickCalLink');
+  setTimeout(() => document.getElementById('quickCalLinkSearch')?.focus(), 20);
+}
+
+function linkCalendarItemToExistingTask({ taskId = '', subtaskId = '', eventId = '', prefix = 'calLink' } = {}) {
+  const taskSel = document.getElementById(`${prefix}Task`);
+  const chosenTaskId = taskSel ? taskSel.value : '';
+  const chosenTask = chosenTaskId ? getTask(chosenTaskId) : null;
+  if (!chosenTask || isCalendarContainerTask(chosenTask)) {
+    alert('Please select an existing task.');
+    return;
+  }
+
+  if (eventId) {
+    const ev = (state.calendarEvents || []).find(x => x.id === eventId);
+    if (!ev) return;
+    if (!Number(ev.estimatedHours || 0) && ev.startTime && ev.endTime) {
+      const [sh, sm] = ev.startTime.split(':').map(Number);
+      const [eh, em] = ev.endTime.split(':').map(Number);
+      const diffMins = (eh * 60 + em) - (sh * 60 + sm);
+      if (diffMins > 0) ev.estimatedHours = Math.round((diffMins / 60) * 4) / 4;
+    }
+    if (!Number(ev.estimatedHours || 0)) ev.estimatedHours = 1;
+
+    ev.projectId = chosenTask.projectId;
+    ev.linkedTaskId = chosenTask.id;
+    ev.matchedMode = 'manual';
+    ev.matchedScore = 1;
+    ev.status = ev.status || 'To do';
+
+    state.timeEntries.forEach(entry => {
+      if (entry.calendarEventId === ev.id) {
+        entry.projectId = chosenTask.projectId;
+        entry.stageId = chosenTask.stageId || '';
+        entry.taskId = chosenTask.id;
+        entry.subtaskId = null;
+        entry.billable = isTaskBillable(chosenTask);
+      }
+    });
+  } else if (taskId && subtaskId) {
+    const parentTask = getTask(taskId);
+    const sub = parentTask ? (parentTask.subtasks || []).find(s => s.id === subtaskId) : null;
+    if (!parentTask || !sub) return;
+
+    const newSession = promoteCalendarSubtaskToTaskSession(parentTask, sub, chosenTask, 'manual', 1);
+    if (newSession) {
+      state.timeEntries.forEach(entry => {
+        if (entry.calendarEventId === newSession.id) {
+          entry.stageId = chosenTask.stageId || '';
+          entry.billable = isTaskBillable(chosenTask);
+        }
+      });
+    }
+    syncCalendarContainerStatus(parentTask);
+  } else {
+    return;
+  }
+
+  saveState();
+  closeModal({ skipAutosave: true, skipRender: true });
+  render();
+  showToast(`🔗 Linked calendar item to "${chosenTask.title}"`);
+}
+
 function openIcsEventModal(eventId) {
   const ev = (state.calendarEvents || []).find(x => x.id === eventId);
   if (!ev) return;
+  const guessedProj = matchProjectByTitlePrefix(ev.title || '');
   openModal(`
     <div class="modal-header">
       <h3>📆 Imported Calendar Event</h3>
@@ -15652,11 +16009,20 @@ function openIcsEventModal(eventId) {
       </div>
       ${ev.description ? `<p style="font-size:0.88rem;white-space:pre-wrap;background:var(--surface-2);padding:10px;border-radius:8px;border:1px solid var(--border);">${esc(ev.description)}</p>` : ''}
     </div>
+    ${!ev.linkedTaskId ? renderLinkCalendarTaskPickerHtml({
+      prefix: 'icsCalLink',
+      defaultProjectId: ev.projectId || (guessedProj ? guessedProj.id : ''),
+      itemTitle: ev.title,
+      onLinkExpr: `linkCalendarItemToExistingTask({ eventId: '${ev.id}', prefix: 'icsCalLink' })`
+    }) : ''}
     <div class="modal-footer">
       <button class="btn btn-danger btn-sm" onclick="deleteIcsEvent('${ev.id}')">Delete Event</button>
       <button class="btn btn-primary btn-sm" onclick="closeModal()">Close</button>
     </div>
   `);
+  if (!ev.linkedTaskId) {
+    refreshLinkCalendarTaskOptions('icsCalLink');
+  }
 }
 
 function deleteIcsEvent(id) {
@@ -17513,7 +17879,8 @@ function applyImportedIcsEvents(chosen, { trimDesc = true, pruneMissing = false,
         syncedSessionIds.add(target.id);
         const prevDate = target.date || '';
         const durationChanged = hasCalendarDurationChanged(target, ev);
-        const relinkedTask = Boolean(taskMatch && taskMatch.task.id !== target.linkedTaskId);
+        const keepManualLink = Boolean(target.matchedMode === 'manual' && target.linkedTaskId && getTask(target.linkedTaskId));
+        const relinkedTask = Boolean(!keepManualLink && taskMatch && taskMatch.task.id !== target.linkedTaskId);
         const fieldsChanged = Boolean(
           durationChanged ||
           relinkedTask ||
@@ -17529,7 +17896,7 @@ function applyImportedIcsEvents(chosen, { trimDesc = true, pruneMissing = false,
         target.estimatedHours = ev.estimatedHours;
         if (desc) target.description = desc;
 
-        if (taskMatch) {
+        if (!keepManualLink && taskMatch) {
           if (relinkedTask) {
             state.timeEntries.forEach(entry => {
               if (entry.calendarEventId === target.id) {
@@ -18553,7 +18920,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.89';
+const CADENCE_VERSION = 'v1.90';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
