@@ -3594,7 +3594,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.91</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.92</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3631,7 +3631,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.91 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.92 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3956,7 +3956,7 @@ let state = {
     calendarDragTarget: 'planned', // planned | due
     taskViewMode: 'list', // list | todo | kanban
     selectedTodoTaskId: '',
-    todoDetailWidth: TODO_DETAIL_DEFAULT_WIDTH,
+    todoDetailWidth: null,
     showArchivedProjects: false,
     taskFilters: { search: '', projectId: '', stageId: '', status: '__open__', priority: '', due: '', assignees: [], team: '', planned: '', color: '', defaultApplied: false },
     noteSearch: '',
@@ -5137,6 +5137,12 @@ function importBackup(event) {
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
       state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
+      const importedTodoW = Number(state.settings && state.settings.todoDetailWidth);
+      if (Number.isFinite(importedTodoW) && importedTodoW >= 300) {
+        const roundedTodoW = Math.round(importedTodoW);
+        state.ui.todoDetailWidth = roundedTodoW;
+        try { localStorage.setItem(TODO_DETAIL_WIDTH_KEY, String(roundedTodoW)); } catch (e) {}
+      }
       state.activeTimer = null;
       state.ui.taskFilters.defaultApplied = false;
       ensureAllProjectsHaveCalendarEventsTask();
@@ -7347,32 +7353,40 @@ function closeTodoDetailPane() {
 
 function getSavedTodoDetailWidth() {
   const inState = Number(state.ui.todoDetailWidth);
-  if (Number.isFinite(inState) && inState >= 300) return inState;
+  if (state.ui.todoDetailWidth !== null && Number.isFinite(inState) && inState >= 300) {
+    return inState;
+  }
   try {
     const raw = Number(localStorage.getItem(TODO_DETAIL_WIDTH_KEY));
     if (Number.isFinite(raw) && raw >= 300) {
-      state.ui.todoDetailWidth = raw;
-      return raw;
+      const rounded = Math.round(raw);
+      state.ui.todoDetailWidth = rounded;
+      return rounded;
     }
   } catch (e) {}
+  const fromSettings = Number(state.settings && state.settings.todoDetailWidth);
+  if (Number.isFinite(fromSettings) && fromSettings >= 300) {
+    const rounded = Math.round(fromSettings);
+    state.ui.todoDetailWidth = rounded;
+    try { localStorage.setItem(TODO_DETAIL_WIDTH_KEY, String(rounded)); } catch (e) {}
+    return rounded;
+  }
   return TODO_DETAIL_DEFAULT_WIDTH;
 }
 
 function persistTodoDetailWidth(widthPx) {
-  const rounded = Math.round(widthPx);
+  const numeric = Number(widthPx);
+  if (!Number.isFinite(numeric)) return;
+  const rounded = Math.max(300, Math.round(numeric));
   state.ui.todoDetailWidth = rounded;
   try {
     localStorage.setItem(TODO_DETAIL_WIDTH_KEY, String(rounded));
   } catch (e) {}
-}
-
-function resetTodoPaneWidth() {
-  persistTodoDetailWidth(TODO_DETAIL_DEFAULT_WIDTH);
-  const layoutEl = document.getElementById('msTodoLayout');
-  if (layoutEl) {
-    layoutEl.style.setProperty('--todo-detail-w', `${TODO_DETAIL_DEFAULT_WIDTH}px`);
+  if (!state.settings) state.settings = {};
+  if (state.settings.todoDetailWidth !== rounded) {
+    state.settings.todoDetailWidth = rounded;
+    saveState();
   }
-  showToast('To-Do subtasks panel width reset');
 }
 
 function startTodoPaneResize(event) {
@@ -7394,20 +7408,26 @@ function startTodoPaneResize(event) {
   if (resizerEl) resizerEl.classList.add('is-resizing');
 
   let latestWidth = startWidth;
+  let ended = false;
 
   const onMove = (moveEv) => {
     const clientX = moveEv.type === 'touchmove' ? moveEv.touches[0].clientX : moveEv.clientX;
     // Dragging left makes the right-hand detail/subtasks pane wider
     const delta = startX - clientX;
     latestWidth = Math.max(minWidth, Math.min(maxWidth, startWidth + delta));
-    layoutEl.style.setProperty('--todo-detail-w', `${Math.round(latestWidth)}px`);
+    const rounded = Math.round(latestWidth);
+    state.ui.todoDetailWidth = rounded;
+    layoutEl.style.setProperty('--todo-detail-w', `${rounded}px`);
   };
 
   const onEnd = () => {
+    if (ended) return;
+    ended = true;
     document.body.classList.remove('is-resizing-todo-pane');
     if (resizerEl) resizerEl.classList.remove('is-resizing');
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', onEnd);
+    window.removeEventListener('blur', onEnd);
     window.removeEventListener('touchmove', onMove);
     window.removeEventListener('touchend', onEnd);
     window.removeEventListener('touchcancel', onEnd);
@@ -7416,6 +7436,7 @@ function startTodoPaneResize(event) {
 
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onEnd);
+  window.addEventListener('blur', onEnd);
   window.addEventListener('touchmove', onMove, { passive: true });
   window.addEventListener('touchend', onEnd);
   window.addEventListener('touchcancel', onEnd);
@@ -7757,10 +7778,9 @@ function renderTodoView(tasks) {
         role="separator"
         aria-orientation="vertical"
         aria-label="Drag to resize subtasks panel"
-        title="Drag left or right to resize the subtasks panel • Double-click to reset"
+        title="Drag left or right to resize the subtasks panel"
         onmousedown="startTodoPaneResize(event)"
-        ontouchstart="startTodoPaneResize(event)"
-        ondblclick="resetTodoPaneWidth()">
+        ontouchstart="startTodoPaneResize(event)">
         <span class="ms-todo-resizer-grip"></span>
       </div>
   ` : '';
@@ -18991,7 +19011,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.91';
+const CADENCE_VERSION = 'v1.92';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
@@ -19007,8 +19027,8 @@ function syncVersionLabels() {
 (async function initApp() {
   syncVersionLabels();
   initTheme();
-  getSavedTodoDetailWidth();
   await loadState();
+  getSavedTodoDetailWidth();
   try {
     if (localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY)) {
       await ensureNotesReady();
