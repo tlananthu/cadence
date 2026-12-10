@@ -3594,7 +3594,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.92</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.93</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3631,7 +3631,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.92 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.93 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -17680,14 +17680,40 @@ function processIcsText(rawText) {
   openIcsImportFilterModal();
 }
 
+function getIcsCurrentPeriodBounds() {
+  const now = new Date();
+  const today = formatLocalDate(now);
+  const day = now.getDay(); // 0=Sun
+  const diffToMon = (day === 0 ? -6 : 1 - day);
+  const weekStartDt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+  const weekEndDt = new Date(weekStartDt.getFullYear(), weekStartDt.getMonth(), weekStartDt.getDate() + 6);
+  const monthStartDt = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEndDt = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const monthLabel = monthStartDt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return {
+    today,
+    weekStart: formatLocalDate(weekStartDt),
+    weekEnd: formatLocalDate(weekEndDt),
+    monthStart: formatLocalDate(monthStartDt),
+    monthEnd: formatLocalDate(monthEndDt),
+    monthLabel
+  };
+}
+
 function getIcsPruneRangeForMode(mode, customStart = '', customEnd = '') {
-  const today = todayStr();
+  const p = getIcsCurrentPeriodBounds();
   const maxHorizon = addDaysStr(ICS_RRULE_HORIZON_DAYS);
   if (mode === 'today') {
-    return { start: today, end: today, preservePastLogged: false };
+    return { start: p.today, end: p.today, preservePastLogged: false };
+  }
+  if (mode === 'week') {
+    return { start: p.weekStart, end: p.weekEnd, preservePastLogged: true };
+  }
+  if (mode === 'month') {
+    return { start: p.monthStart, end: p.monthEnd, preservePastLogged: true };
   }
   if (mode === 'upcoming') {
-    return { start: today, end: maxHorizon, preservePastLogged: false };
+    return { start: p.today, end: maxHorizon, preservePastLogged: false };
   }
   if (mode === 'recent90') {
     return { start: addDaysStr(-30), end: maxHorizon, preservePastLogged: true };
@@ -17758,13 +17784,15 @@ function getFilteredPendingIcs() {
   const mode = document.getElementById('icsFilterMode')?.value || 'today';
   const start = document.getElementById('icsStart')?.value || '';
   const end = document.getElementById('icsEnd')?.value || '';
-  const today = todayStr();
+  const p = getIcsCurrentPeriodBounds();
   const past30 = addDaysStr(-30);
   const next90 = addDaysStr(90);
 
   return pendingIcsEvents.filter(ev => {
-    if (mode === 'today') return ev.date === today;
-    if (mode === 'upcoming') return ev.date >= today;
+    if (mode === 'today') return ev.date === p.today;
+    if (mode === 'week') return ev.date >= p.weekStart && ev.date <= p.weekEnd;
+    if (mode === 'month') return ev.date >= p.monthStart && ev.date <= p.monthEnd;
+    if (mode === 'upcoming') return ev.date >= p.today;
     if (mode === 'recent90') return ev.date >= past30 && ev.date <= next90;
     if (mode === 'custom') {
       if (start && ev.date < start) return false;
@@ -17883,6 +17911,7 @@ function updateIcsFilterPreview() {
 }
 
 function openIcsImportFilterModal() {
+  const period = getIcsCurrentPeriodBounds();
   openModal(`
     <div class="modal-header">
       <h3>⬆️ Import Calendar Events</h3>
@@ -17897,7 +17926,9 @@ function openIcsImportFilterModal() {
       <div class="form-group">
         <label>Which events do you want to import or update?</label>
         <select id="icsFilterMode" onchange="updateIcsFilterPreview()">
-          <option value="today" selected>Current day only (Today — ${todayStr()})</option>
+          <option value="today" selected>Current day only (Today — ${period.today})</option>
+          <option value="week">Current week (${period.weekStart} – ${period.weekEnd})</option>
+          <option value="month">Current month (${esc(period.monthLabel)})</option>
           <option value="upcoming">Today & Future only</option>
           <option value="recent90">Last 30 days & Next 90 days</option>
           <option value="custom">Custom date range</option>
@@ -19011,7 +19042,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.92';
+const CADENCE_VERSION = 'v1.93';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
