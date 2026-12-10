@@ -1032,6 +1032,70 @@
   .tt-summary-table th.is-today-col, .tt-summary-table td.is-today-col {
     background: var(--primary-soft);
   }
+  .tt-day-cal-link {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    padding: 3px 6px;
+    margin: -3px -6px;
+    border-radius: 6px;
+    transition: background 0.14s, color 0.14s;
+  }
+  .tt-day-cal-link:hover {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .tt-day-cal-name-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .tt-day-cal-link-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 2px 5px;
+    margin: -2px -5px;
+    border-radius: 6px;
+    transition: background 0.14s, color 0.14s;
+  }
+  .tt-day-cal-link-inline:hover {
+    background: var(--primary-soft);
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  .tt-unticked-cal-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: none;
+    letter-spacing: 0;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 1.5px var(--surface);
+  }
   .tt-summary-table tr.tt-total-row td {
     font-weight: 800;
     background: var(--surface-2);
@@ -3594,7 +3658,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.93</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.94</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3631,7 +3695,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.93 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.94 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -11919,6 +11983,84 @@ function sortTimeEntriesList(entries) {
   });
 }
 
+function getUntickedCalendarTasksForDate(dateStr, cache = null) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return [];
+  if (cache && cache.has(dateStr)) return cache.get(dateStr);
+  const allItems = collectCalendarItemsForDate(dateStr);
+  const unticked = [];
+  allItems.forEach(it => {
+    if (!it.time) return;
+    if (it.kind === 'cal-task-session') {
+      const logged = getLoggedEntryForCalendarSession(it.eventId, it.taskId, dateStr);
+      const isAttended = Boolean(logged || it.status === 'Done');
+      if (!isAttended) {
+        unticked.push({
+          time: it.time,
+          title: it.title || it.calendarTitle || 'Calendar Session'
+        });
+      }
+      return;
+    }
+    if (it.kind === 'planned-task' || it.kind === 'planned-subtask') {
+      const logged = it.taskId ? getLoggedEntryForCalendarItem(it.taskId, it.subtaskId, dateStr) : null;
+      const isAttended = Boolean(logged || it.status === 'Done');
+      if (!isAttended) {
+        unticked.push({
+          time: it.time,
+          title: it.kind === 'planned-subtask' ? (it.shortTitle || it.title) : it.title
+        });
+      }
+    }
+  });
+  unticked.sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.title || '').localeCompare(b.title || ''));
+  if (cache) cache.set(dateStr, unticked);
+  return unticked;
+}
+
+function buildUntickedCalendarTooltip(dateStr, untickedList) {
+  const list = Array.isArray(untickedList) ? untickedList : [];
+  if (list.length === 0) {
+    return `Click to open Calendar for ${dateStr}`;
+  }
+  const preview = list.slice(0, 8).map(u => `• ${u.time} ${u.title}`).join('\n');
+  const extra = list.length > 8 ? `\n… and ${list.length - 8} more` : '';
+  return `${list.length} unticked calendar ${list.length === 1 ? 'task' : 'tasks'} on ${dateStr}:\n${preview}${extra}\n\nClick to open Calendar for ${dateStr}`;
+}
+
+function renderTimeTrackerInlineDayButtonHtml(dateStr, displayLabel, cache = null) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return esc(displayLabel || dateStr || '');
+  }
+  const unticked = getUntickedCalendarTasksForDate(dateStr, cache);
+  const tip = buildUntickedCalendarTooltip(dateStr, unticked);
+  const iconHtml = unticked.length > 0
+    ? `<span class="tt-unticked-cal-icon" aria-label="${unticked.length} unticked calendar ${unticked.length === 1 ? 'task' : 'tasks'}">!</span>`
+    : '';
+  return `<button type="button" class="tt-day-cal-link-inline" onclick="openCalendarForDay('${dateStr}')" title="${esc(tip)}"><span>${esc(displayLabel || dateStr)}</span>${iconHtml}</button>`;
+}
+
+function openCalendarForDay(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+  state.ui.calendarDate = dateStr;
+  state.ui.calendarMode = 'day';
+  switchView('calendar');
+  if (dateStr !== todayStr()) {
+    requestAnimationFrame(() => {
+      const timeline = document.getElementById('calDayTimeline');
+      if (!timeline) return;
+      const firstUnticked = timeline.querySelector('.cal-day-block:not(.blk-logged)');
+      const firstBlock = firstUnticked || timeline.querySelector('.cal-day-block');
+      if (firstBlock) {
+        const topPx = parseFloat(firstBlock.style.top || '0');
+        timeline.scrollTop = Math.max(0, topPx - 48);
+      } else {
+        const hourPx = (CAL_DAY_ZOOM_CONFIG[getCalendarDayZoomMins()] && CAL_DAY_ZOOM_CONFIG[getCalendarDayZoomMins()].hourPx) || 56;
+        timeline.scrollTop = Math.max(0, 8 * hourPx);
+      }
+    });
+  }
+}
+
 function renderTimeEntriesTable(entries, { totalLabel = 'Total' } = {}) {
   const sortedEntries = sortTimeEntriesList(entries);
   const sortBy = state.ui.timeSortBy || 'date';
@@ -11931,6 +12073,7 @@ function renderTimeEntriesTable(entries, { totalLabel = 'Total' } = {}) {
     return `<th class="tt-sort-th ${isActive ? 'is-sorted' : ''}" onclick="toggleTimeEntriesSort('${colKey}')" title="Sort by ${esc(label)} (${nextDir})">${esc(label)}<span class="tt-sort-ind">${ind}</span></th>`;
   };
 
+  const untickedCache = new Map();
   const sumSec = sortedEntries.reduce((s, e) => s + (e.durationSeconds || 0), 0);
   const billSec = sortedEntries.filter(e => e.billable).reduce((s, e) => s + (e.durationSeconds || 0), 0);
   const nonBillSec = sumSec - billSec;
@@ -11958,7 +12101,7 @@ function renderTimeEntriesTable(entries, { totalLabel = 'Total' } = {}) {
             const signedHours = (entry.durationSeconds >= 0 && isAdj ? '+' : '') + formatHoursNum(entry.durationSeconds) + 'h';
             return `
               <tr>
-                <td style="white-space:nowrap;">${esc(entry.date)}</td>
+                <td style="white-space:nowrap;">${renderTimeTrackerInlineDayButtonHtml(entry.date, entry.date, untickedCache)}</td>
                 <td>
                   ${info.task
                     ? `<strong>${esc(info.task.title)}</strong>${info.sub ? ` › ${esc(info.sub.title)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">📁 ${esc(info.projectName)}</div>`
@@ -13018,6 +13161,14 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
     ? `Copy ${prevWeekBud.entries.length} budgeted entr${prevWeekBud.entries.length === 1 ? 'y' : 'ies'} (${prevWeekBudHrs.toFixed(2)}h) from ${prevWeekBud.prevStart} – ${prevWeekBud.prevEnd} into this week`
     : `No budgeted hours found in previous week (${prevWeekBud.prevStart} – ${prevWeekBud.prevEnd})`;
 
+  const weekUntickedMap = new Map();
+  let weekHasUntickedCalendarTasks = false;
+  weekInfo.dates.forEach(d => {
+    const list = getUntickedCalendarTasksForDate(d.dateStr);
+    weekUntickedMap.set(d.dateStr, list);
+    if (list.length > 0) weekHasUntickedCalendarTasks = true;
+  });
+
   const datesCsv = weekInfo.dates.map(d => d.dateStr).join(',');
   const modeTitleMap = {
     project: 'Projects × Dates',
@@ -13071,12 +13222,21 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
                   </div>
                 </th>
               ` : ''}
-              ${weekInfo.dates.map((d, idx) => `
-                <th class="${d.dateStr === today ? 'is-today-col' : ''} ${idx >= 5 ? 'is-weekend-col' : ''}">
-                  <div>${d.dayName}</div>
-                  <div style="font-size:0.68rem;font-weight:500;opacity:0.8;">${d.shortDate}</div>
-                </th>
-              `).join('')}
+              ${weekInfo.dates.map((d, idx) => {
+                const unticked = weekUntickedMap.get(d.dateStr) || [];
+                const dayTip = buildUntickedCalendarTooltip(d.dateStr, unticked);
+                return `
+                  <th class="${d.dateStr === today ? 'is-today-col' : ''} ${idx >= 5 ? 'is-weekend-col' : ''}">
+                    <button type="button" class="tt-day-cal-link" onclick="openCalendarForDay('${d.dateStr}')" title="${esc(dayTip)}">
+                      <span class="tt-day-cal-name-row">
+                        <span>${d.dayName}</span>
+                        ${unticked.length > 0 ? `<span class="tt-unticked-cal-icon" aria-label="${unticked.length} unticked calendar ${unticked.length === 1 ? 'task' : 'tasks'}">!</span>` : ''}
+                      </span>
+                      <span style="font-size:0.68rem;font-weight:500;opacity:0.8;">${d.shortDate}</span>
+                    </button>
+                  </th>
+                `;
+              }).join('')}
               <th>Total</th>
             </tr>
           </thead>
@@ -13230,6 +13390,7 @@ function renderTimeWeeklySummary(weekInfo, projFilter, includeBudgeted = true) {
           <div class="day-legend">
             <span><span class="day-legend-dot" style="background:var(--success)"></span>Actual (click to copy tasks)</span>
             <span><span class="day-legend-dot" style="background:var(--budgeted)"></span>Budgeted (Mon–Fri, auto-saves)</span>
+            ${weekHasUntickedCalendarTasks ? `<span><span class="tt-unticked-cal-icon" style="box-shadow:none;vertical-align:middle;margin-right:4px;">!</span>Unticked calendar tasks (click day)</span>` : ''}
           </div>
         </div>
       ` : ''}
@@ -13495,6 +13656,7 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, include
       return arr;
     };
 
+    const groupUntickedCache = new Map();
     const renderGroupNodeHtml = (node) => {
       const gNonBill = node.totalSec - node.billSec;
       const gBillTitle = node.billBudgetSec > 0
@@ -13511,7 +13673,7 @@ function buildTimeTrackerLowerSectionsHtml(bounds, weekInfo, projFilter, include
           <div class="time-group-header">
             <div class="tt-group-title-wrap">
               <span class="tt-group-level-tag">${esc(node.dimLabel)}</span>
-              <strong>${esc(node.label)}</strong>
+              <strong>${(node.dimKey === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(node.key)) ? renderTimeTrackerInlineDayButtonHtml(node.key, node.label, groupUntickedCache) : esc(node.label)}</strong>
             </div>
             <div class="time-group-meta">
               <span class="badge b-todo">${node.entryCount} ${node.entryCount === 1 ? 'entry' : 'entries'}</span>
@@ -13656,7 +13818,7 @@ function renderTimeTracker(el) {
             <input type="date" style="width:auto;" value="${bounds.start}" onchange="state.ui.timeStart=this.value;render()" />
             <span style="font-size:0.82rem;color:var(--text-muted)">to</span>
             <input type="date" style="width:auto;" value="${bounds.end}" onchange="state.ui.timeEnd=this.value;render()" />
-          ` : `<span style="font-size:0.8rem;color:var(--text-muted);">${esc(rangeHint)}</span>`}
+          ` : (mode === 'today' ? `<span style="font-size:0.82rem;color:var(--text-muted);font-weight:600;">${renderTimeTrackerInlineDayButtonHtml(bounds.start, rangeHint)}</span>` : `<span style="font-size:0.8rem;color:var(--text-muted);">${esc(rangeHint)}</span>`)}
         </div>
 
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -19042,7 +19204,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.93';
+const CADENCE_VERSION = 'v1.94';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
