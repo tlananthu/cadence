@@ -3803,7 +3803,30 @@
     border-radius: 6px;
     background: #fff;
   }
-  .att-preview-body pre {
+  .rte-inline-img {
+    display: inline-block;
+    height: 120px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    vertical-align: middle;
+    margin: 4px 6px 4px 0;
+    cursor: zoom-in;
+    box-shadow: var(--shadow);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+  .rte-inline-img:hover {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-soft), var(--shadow);
+  }
+  .rte-inline-img[data-thumb-loading="1"] {
+    min-width: 120px;
+    min-height: 120px;
+  }
+    .att-preview-body pre {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.8rem;
     line-height: 1.5;
@@ -3841,7 +3864,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.95</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.96</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3878,7 +3901,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.95 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.96 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3935,7 +3958,7 @@ const TODO_DETAIL_WIDTH_KEY = 'workflow_manager_todo_detail_width_v1';
 const TODO_DETAIL_DEFAULT_WIDTH = 410;
 const VALID_VIEWS = ['today', 'projects', 'tasks', 'assignees', 'calendar', 'notes', 'time', 'reports', 'settings'];
 const IDB_NAME = 'WorkFlowManagerDB';
-const IDB_VERSION = 2;
+const IDB_VERSION = 3;
 const IDB_STORE = 'appState';
 const IDB_KEY = 'main';
 const IDB_VAULT_HANDLE_KEY = 'vaultDirHandle';
@@ -3943,6 +3966,7 @@ const IDB_NOTES_META = 'notesMeta';
 const IDB_NOTES_BODY = 'notesBody';
 const IDB_NOTES_INDEX = 'notesSearchIndex';
 const IDB_NOTES_INDEX_KEY = 'minisearch_v1';
+const IDB_INLINE_THUMBS = 'inlineThumbnails';
 
 let appDbPromise = null;
 
@@ -3973,6 +3997,9 @@ function openAppDB() {
       }
       if (!db.objectStoreNames.contains(IDB_NOTES_INDEX)) {
         db.createObjectStore(IDB_NOTES_INDEX, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(IDB_INLINE_THUMBS)) {
+        db.createObjectStore(IDB_INLINE_THUMBS, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => {
@@ -4037,6 +4064,56 @@ async function idbDeleteVaultHandle() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).delete(IDB_VAULT_HANDLE_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetInlineThumb(id) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_INLINE_THUMBS, 'readonly');
+    const req = tx.objectStore(IDB_INLINE_THUMBS).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetAllInlineThumbs() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_INLINE_THUMBS, 'readonly');
+    const req = tx.objectStore(IDB_INLINE_THUMBS).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbPutInlineThumb(rec) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_INLINE_THUMBS, 'readwrite');
+    tx.objectStore(IDB_INLINE_THUMBS).put(rec);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbDeleteInlineThumb(id) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_INLINE_THUMBS, 'readwrite');
+    tx.objectStore(IDB_INLINE_THUMBS).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbClearInlineThumbs() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_INLINE_THUMBS, 'readwrite');
+    tx.objectStore(IDB_INLINE_THUMBS).clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -4663,7 +4740,7 @@ function sanitizeNoteHtml(html) {
   stripSearchHighlightsFromElement(div);
   const allowed = new Set([
     'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'MARK', 'H3', 'H2', 'UL', 'OL', 'LI', 'P', 'BR', 'DIV', 'SPAN', 'BLOCKQUOTE',
-    'PRE', 'CODE',
+    'PRE', 'CODE', 'IMG',
     'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD'
   ]);
   const dropCompletely = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'COLGROUP', 'COL', 'HEAD', 'BUTTON']);
@@ -4685,6 +4762,21 @@ function sanitizeNoteHtml(html) {
             walk(child);
             while (child.firstChild) node.insertBefore(child.firstChild, child);
             node.removeChild(child);
+            continue;
+          }
+          if (child.tagName === 'IMG') {
+            const keepImgId = String(child.getAttribute('data-img-id') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+            const keepVaultPath = String(child.getAttribute('data-vault-path') || '').trim().replace(/^\/+/, '').slice(0, 320);
+            const keepAlt = String(child.getAttribute('alt') || 'Screenshot').trim().slice(0, 140);
+            if (!keepImgId && !keepVaultPath) {
+              node.removeChild(child);
+              continue;
+            }
+            while (child.attributes.length > 0) child.removeAttribute(child.attributes[0].name);
+            child.setAttribute('class', 'rte-inline-img');
+            if (keepImgId) child.setAttribute('data-img-id', keepImgId);
+            if (keepVaultPath) child.setAttribute('data-vault-path', keepVaultPath);
+            child.setAttribute('alt', keepAlt || 'Screenshot');
             continue;
           }
           while (child.attributes.length > 0) child.removeAttribute(child.attributes[0].name);
@@ -4959,11 +5051,13 @@ function renderRichHtmlForDisplay(html) {
   if (!sanitized) return '';
   const hasPre = /<pre[\s>]/i.test(sanitized);
   const hasUrl = /(?:https?:\/\/|www\.)/i.test(sanitized);
-  if (!hasPre && !hasUrl) return sanitized;
+  const hasImg = /<img[\s>]/i.test(sanitized);
+  if (!hasPre && !hasUrl && !hasImg) return sanitized;
   const container = document.createElement('div');
   container.innerHTML = sanitized;
   if (hasPre) attachCodeCopyButtons(container);
   if (hasUrl) attachUrlCopyButtons(container);
+  if (hasImg) attachInlineImageHandlers(container);
   return container.innerHTML;
 }
 
@@ -5395,7 +5489,8 @@ async function exportBackup() {
     assignees: state.assignees,
     savedTaskFilters: state.savedTaskFilters,
     defaultTaskFilter: state.defaultTaskFilter,
-    settings: state.settings
+    settings: state.settings,
+    inlineThumbnails: await exportAllInlineThumbnails()
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -5441,6 +5536,8 @@ function importBackup(event) {
       applyDefaultTaskFilterOnLoad();
       saveState();
 
+      const incomingThumbs = Array.isArray(parsed.inlineThumbnails) ? parsed.inlineThumbnails : [];
+      await replaceAllInlineThumbnails(incomingThumbs);
       const incomingNotes = Array.isArray(parsed.notes) ? parsed.notes : [];
       await replaceAllNotesInStore(incomingNotes);
 
@@ -5468,6 +5565,7 @@ async function confirmResetData() {
   state.defaultTaskFilter = null;
   state.activeTimer = null;
   await resetAllNotesStores();
+  await resetAllInlineThumbnails();
   saveState();
   updateTimerUI();
   render();
@@ -5565,7 +5663,7 @@ function initModalAutosave({ type, entityId = '', parentTaskId = '', editorId = 
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['data-hl', 'data-lang', 'colspan', 'rowspan']
+        attributeFilter: ['data-hl', 'data-lang', 'colspan', 'rowspan', 'data-img-id', 'data-vault-path']
       });
       ctx.observer = obs;
     }
@@ -6070,6 +6168,9 @@ function render() {
     restoreScrollSnapshot(snap, { preserveDetailScroll: true });
   } else {
     el.style.minHeight = prevMinHeight;
+  }
+  if (typeof hydrateInlineImagesInRoot === 'function') {
+    hydrateInlineImagesInRoot(el);
   }
 }
 
@@ -7491,6 +7592,9 @@ function refreshTaskResults() {
   highlightSearchInContainer(box, state.ui.taskFilters.search);
   box.style.minHeight = prevMinHeight;
   restoreScrollSnapshot(snap, { preserveDetailScroll: true });
+  if (typeof hydrateInlineImagesInRoot === 'function') {
+    hydrateInlineImagesInRoot(box);
+  }
 }
 
 function clearTaskFilters() {
@@ -8403,7 +8507,7 @@ function openTaskModal(taskId = null, opts = {}) {
         <label>Description</label>
         ${renderRteToolbar('tDesc')}
         <div class="rte-editor desc-editor" id="tDesc" contenteditable="true" data-placeholder="Extra context or acceptance criteria...">${sanitizeNoteHtml(t?.description || '')}</div>
-        <div class="field-hint">Tips: <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
+        <div class="field-hint">Tips: <strong>Ctrl+V</strong> pastes screenshots inline • <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
       </div>
 
       <div class="modal-subtask-grid-wrap">
@@ -8515,6 +8619,7 @@ function openTaskModal(taskId = null, opts = {}) {
   populateStageDropdown(defaultProjId, t?.stageId || '');
   renderTaskModalSubtaskGrid();
   initRichEditorTableSupport('tDesc');
+  hydrateInlineImagesInRoot(document.getElementById('tDesc'));
   initModalAutosave({
     type: 'task',
     entityId: t ? t.id : '',
@@ -8711,7 +8816,7 @@ function openSubtaskModal(taskId, subId = null) {
         <label>Description (optional)</label>
         ${renderRteToolbar('stDesc')}
         <div class="rte-editor desc-editor" id="stDesc" contenteditable="true" data-placeholder="Details or notes for this subtask...">${sanitizeNoteHtml(s?.description || '')}</div>
-        <div class="field-hint">Tips: <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96;</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippet.</div>
+        <div class="field-hint">Tips: <strong>Ctrl+V</strong> pastes screenshots inline • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96;</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippet.</div>
       </div>
 
       ${renderModalAttachmentsSectionHtml('subtaskAttachmentsBox')}
@@ -8777,6 +8882,7 @@ function openSubtaskModal(taskId, subId = null) {
     </form>
   `);
   initRichEditorTableSupport('stDesc');
+  hydrateInlineImagesInRoot(document.getElementById('stDesc'));
   if (s && (isCalendarContainerTask(t) || s.icsUid)) {
     refreshLinkCalendarTaskOptions('subCalLink');
   }
@@ -9345,7 +9451,8 @@ function buildNoteRecords(rawNote) {
     updatedAt,
     wordCount: words,
     hasTable: /<table[\s>]/i.test(bodyHtml),
-    hasCode: /<(pre|code)[\s>]/i.test(bodyHtml)
+    hasCode: /<(pre|code)[\s>]/i.test(bodyHtml),
+    screenshotCount: (bodyHtml.match(/<img\b[^>]*data-img-id=/gi) || []).length
   };
   const body = { id, bodyHtml, plainText };
   const searchDoc = {
@@ -9816,6 +9923,7 @@ function renderSingleNoteCardHtml(n, activeTag) {
             ${n.wordCount ? `<span>${n.wordCount} words</span>` : ''}
             ${n.hasCode ? `<span title="Contains code snippet">💻 Code</span>` : ''}
             ${n.hasTable ? `<span title="Contains table">⊞ Table</span>` : ''}
+            ${n.screenshotCount ? `<span title="${n.screenshotCount} inline screenshot${n.screenshotCount === 1 ? '' : 's'}">🖼️ ${n.screenshotCount}</span>` : ''}
             ${(n.attachments && n.attachments.length) ? `<span title="${n.attachments.length} file attachment${n.attachments.length === 1 ? '' : 's'}">📎 ${n.attachments.length}</span>` : ''}
           </div>
         </div>
@@ -10155,7 +10263,7 @@ async function openNoteModal(noteId = null) {
           <label>Note Content</label>
           ${renderRteToolbar('nBody')}
           <div class="rte-editor" id="nBody" contenteditable="true">${sanitizeNoteHtml(bodyHtml)}</div>
-          <div class="field-hint">Tips: <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
+          <div class="field-hint">Tips: <strong>Ctrl+V</strong> pastes screenshots inline • <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
         </div>
         <div style="margin-top:12px;">
           ${renderModalAttachmentsSectionHtml('noteAttachmentsBox')}
@@ -10174,6 +10282,7 @@ async function openNoteModal(noteId = null) {
     </form>
   `, { wideContent: true, noteEditor: true });
   initRichEditorTableSupport('nBody');
+  hydrateInlineImagesInRoot(document.getElementById('nBody'));
 
   if (matchedTerms.length > 0) {
     const editorEl = document.getElementById('nBody');
@@ -10191,11 +10300,12 @@ async function openNoteModal(noteId = null) {
   });
 }
 
-function exportNoteToPdf(noteId = '') {
+async function exportNoteToPdf(noteId = '') {
   const resolvedId = noteId || getActiveModalAutosaveId('note');
   const existing = resolvedId ? (state.notesMeta || []).find(x => x.id === resolvedId) : null;
   const title = (document.getElementById('nTitle')?.value || existing?.title || 'Untitled Note').trim() || 'Untitled Note';
-  const bodyHtml = sanitizeNoteHtml(document.getElementById('nBody')?.innerHTML ?? existing?.body ?? '');
+  const rawBodyHtml = sanitizeNoteHtml(document.getElementById('nBody')?.innerHTML ?? existing?.body ?? '');
+  const bodyHtml = await resolveInlineImagesForPdfHtml(rawBodyHtml);
   const projId = document.getElementById('nProject')?.value ?? existing?.projectId ?? '';
   const taskId = document.getElementById('nTask')?.value ?? existing?.taskId ?? '';
   const rawTags = document.getElementById('nTags')?.value ?? (existing?.tags || []).join(', ');
@@ -10295,6 +10405,15 @@ function exportNoteToPdf(noteId = '') {
     border: none;
     padding: 0;
     font-size: inherit;
+  }
+  .note-content img.rte-inline-img {
+    max-width: 100%;
+    max-height: 220px;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    margin: 6px 6px 6px 0;
+    vertical-align: middle;
   }
   .note-content table {
     width: 100%;
@@ -11859,6 +11978,14 @@ function initRichEditorTableSupport(editorId) {
       e.preventDefault();
       const plainText = cd.getData('text/plain') || '';
       insertPlainTextIntoPreCode(activePre, plainText);
+      return;
+    }
+
+    const pastedImageFile = extractClipboardImageFile(cd);
+    if (pastedImageFile) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleEditorImagePaste(editor, pastedImageFile);
       return;
     }
 
@@ -19686,6 +19813,7 @@ async function reconnectLocalVaultPermission() {
       vaultRuntime.lastKnownStateMtime = existing.lastModified || 0;
     }
   } catch (e) {}
+  await flushPendingInlineScreenshotsToVault();
   showToast(`🔓 Reconnected to "${vaultRuntime.handle.name}"`);
   if (state.settings?.vaultAutoSave !== false) {
     scheduleVaultStateSave();
@@ -19997,6 +20125,9 @@ async function syncAllToVault({ silent = false, createDailyBackup = true } = {})
       notesMeta: state.notesMeta || []
     }, null, 2));
 
+    // 2b. Flush any pending inline screenshots pasted while offline/unconnected
+    await flushPendingInlineScreenshotsToVault();
+
     // 3. Rolling daily backup
     if (createDailyBackup && state.settings?.vaultDailyBackup !== false) {
       await writeVaultDailyBackupIfNeeded(true);
@@ -20107,6 +20238,573 @@ async function loadStateFromVault({ confirmOverwrite = true } = {}) {
     alert('Could not load from vault: ' + (err?.message || String(err)));
     return false;
   }
+}
+
+
+// --------------------- INLINE SCREENSHOTS (OPTION A: VAULT FULL-RES + IDB THUMBNAIL) ---------------------
+const inlineThumbCache = new Map(); // imgId -> { id, vaultPath, thumbDataUrl, pendingFullDataUrl, mimeType, width, height, size, storedName, createdAt }
+let inlineThumbCacheHydrated = false;
+let inlineThumbHydratePromise = null;
+
+async function ensureInlineThumbCacheReady() {
+  if (inlineThumbCacheHydrated) return true;
+  if (inlineThumbHydratePromise) return inlineThumbHydratePromise;
+  inlineThumbHydratePromise = (async () => {
+    try {
+      const all = await idbGetAllInlineThumbs();
+      all.forEach(rec => {
+        if (rec && rec.id) inlineThumbCache.set(rec.id, rec);
+      });
+    } catch (e) {
+      console.warn('Could not load inlineThumbnails store:', e);
+    } finally {
+      inlineThumbCacheHydrated = true;
+      inlineThumbHydratePromise = null;
+    }
+    return true;
+  })();
+  return inlineThumbHydratePromise;
+}
+
+async function exportAllInlineThumbnails() {
+  await ensureInlineThumbCacheReady();
+  const out = [];
+  inlineThumbCache.forEach(rec => {
+    if (!rec || !rec.id) return;
+    out.push({
+      id: rec.id,
+      vaultPath: rec.vaultPath || '',
+      thumbDataUrl: rec.thumbDataUrl || '',
+      pendingFullDataUrl: rec.pendingFullDataUrl || '',
+      mimeType: rec.mimeType || 'image/png',
+      width: Number(rec.width || 0),
+      height: Number(rec.height || 0),
+      size: Number(rec.size || 0),
+      storedName: rec.storedName || '',
+      createdAt: rec.createdAt || ''
+    });
+  });
+  return out;
+}
+
+async function replaceAllInlineThumbnails(list) {
+  inlineThumbCache.clear();
+  try { await idbClearInlineThumbs(); } catch (e) {}
+  for (const raw of (list || [])) {
+    if (!raw || !raw.id) continue;
+    const rec = {
+      id: String(raw.id),
+      vaultPath: String(raw.vaultPath || ''),
+      thumbDataUrl: String(raw.thumbDataUrl || ''),
+      pendingFullDataUrl: String(raw.pendingFullDataUrl || ''),
+      mimeType: String(raw.mimeType || 'image/png'),
+      width: Number(raw.width || 0),
+      height: Number(raw.height || 0),
+      size: Number(raw.size || 0),
+      storedName: String(raw.storedName || ''),
+      createdAt: raw.createdAt || new Date().toISOString()
+    };
+    inlineThumbCache.set(rec.id, rec);
+    try { await idbPutInlineThumb(rec); } catch (e) {}
+  }
+  inlineThumbCacheHydrated = true;
+}
+
+async function resetAllInlineThumbnails() {
+  inlineThumbCache.clear();
+  inlineThumbCacheHydrated = true;
+  try { await idbClearInlineThumbs(); } catch (e) {}
+}
+
+function extractClipboardImageFile(clipboardData) {
+  if (!clipboardData) return null;
+  const items = clipboardData.items ? Array.from(clipboardData.items) : [];
+  for (const item of items) {
+    if (item && item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+      const f = item.getAsFile();
+      if (f && f.size > 0) return f;
+    }
+  }
+  const files = clipboardData.files ? Array.from(clipboardData.files) : [];
+  for (const f of files) {
+    if (f && f.type && f.type.startsWith('image/') && f.size > 0) return f;
+  }
+  return null;
+}
+
+function getEditorContextProjectId(editorEl) {
+  if (!editorEl) return '';
+  if (editorEl.id === 'nBody') {
+    return document.getElementById('nProject')?.value || '';
+  }
+  if (editorEl.id === 'tDesc') {
+    return document.getElementById('tProject')?.value || '';
+  }
+  if (editorEl.id === 'stDesc') {
+    return (typeof tempModalAttachmentCtx?.getProjectId === 'function')
+      ? (tempModalAttachmentCtx.getProjectId() || '')
+      : '';
+  }
+  return '';
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function dataUrlToBlob(dataUrl) {
+  const parts = String(dataUrl || '').split(',');
+  if (parts.length < 2) return null;
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+  const binStr = atob(parts[1]);
+  const len = binStr.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function createInlineThumbnailFromBlob(imageBlob, targetMaxHeight = 240) {
+  return new Promise((resolve) => {
+    const objUrl = URL.createObjectURL(imageBlob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const natW = img.naturalWidth || 120;
+        const natH = img.naturalHeight || 120;
+        const scale = natH > targetMaxHeight ? (targetMaxHeight / natH) : 1;
+        const drawW = Math.max(1, Math.round(natW * scale));
+        const drawH = Math.max(1, Math.round(natH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = drawW;
+        canvas.height = drawH;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, drawW, drawH);
+        let thumbDataUrl = '';
+        try {
+          thumbDataUrl = canvas.toDataURL('image/webp', 0.80);
+        } catch (e) {}
+        if (!thumbDataUrl || !thumbDataUrl.startsWith('data:image/webp')) {
+          thumbDataUrl = canvas.toDataURL('image/jpeg', 0.80);
+        }
+        resolve({ thumbDataUrl, width: natW, height: natH });
+      } catch (err) {
+        blobToDataUrl(imageBlob)
+          .then(d => resolve({ thumbDataUrl: d, width: 0, height: 0 }))
+          .catch(() => resolve({ thumbDataUrl: '', width: 0, height: 0 }));
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      blobToDataUrl(imageBlob)
+        .then(d => resolve({ thumbDataUrl: d, width: 0, height: 0 }))
+        .catch(() => resolve({ thumbDataUrl: '', width: 0, height: 0 }));
+    };
+    img.src = objUrl;
+  });
+}
+
+function buildScreenshotFileName(mimeType = 'image/png') {
+  const now = new Date();
+  const datePart = formatLocalDate(now);
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const rnd = Math.random().toString(36).slice(2, 6);
+  const ext = mimeType === 'image/jpeg' ? 'jpg' : (mimeType === 'image/webp' ? 'webp' : 'png');
+  return `${datePart}_screenshot_${hh}${mm}${ss}_${rnd}.${ext}`;
+}
+
+async function flushPendingInlineScreenshotsToVault() {
+  if (!vaultRuntime.handle || vaultRuntime.permission !== 'granted') return 0;
+  await ensureInlineThumbCacheReady();
+  let flushedCount = 0;
+  for (const rec of inlineThumbCache.values()) {
+    if (!rec || !rec.pendingFullDataUrl || !rec.vaultPath) continue;
+    try {
+      const blob = dataUrlToBlob(rec.pendingFullDataUrl);
+      if (!blob) continue;
+      await writeBinaryFileToVault(vaultRuntime.handle, rec.vaultPath, blob);
+      rec.pendingFullDataUrl = '';
+      await idbPutInlineThumb(rec);
+      flushedCount++;
+    } catch (err) {
+      console.warn('Could not flush pending screenshot to vault:', rec.vaultPath, err);
+    }
+  }
+  return flushedCount;
+}
+
+async function handleEditorImagePaste(editor, imageFile) {
+  if (!editor || !imageFile) return;
+  const imgId = uid('img');
+  const projectId = getEditorContextProjectId(editor);
+  const slug = getProjectAttachmentFolderSlug(projectId);
+  const mimeType = imageFile.type || 'image/png';
+  const baseName = buildScreenshotFileName(mimeType);
+  let storedName = baseName;
+  let relativePath = `attachments/${slug}/screenshots/${storedName}`;
+
+  const { thumbDataUrl, width, height } = await createInlineThumbnailFromBlob(imageFile, 240);
+  if (!thumbDataUrl) {
+    showToast('Could not read pasted screenshot');
+    return;
+  }
+
+  let savedToVault = false;
+  let pendingFullDataUrl = '';
+
+  if (vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+    try {
+      vaultRuntime.syncing = true;
+      updateVaultStatusUI();
+      const targetDir = await getVaultSubDir(vaultRuntime.handle, ['attachments', slug, 'screenshots'], true);
+      storedName = await resolveUniqueVaultFilename(targetDir, baseName);
+      relativePath = `attachments/${slug}/screenshots/${storedName}`;
+      const fh = await targetDir.getFileHandle(storedName, { create: true });
+      const writable = await fh.createWritable();
+      await writable.write(imageFile);
+      await writable.close();
+      savedToVault = true;
+      vaultRuntime.lastSyncedAt = new Date().toISOString();
+      vaultRuntime.lastError = '';
+    } catch (err) {
+      console.warn('Vault screenshot write failed, falling back to local cache:', err);
+      vaultRuntime.lastError = err?.message || 'Screenshot save failed';
+    } finally {
+      vaultRuntime.syncing = false;
+      updateVaultStatusUI();
+    }
+  }
+
+  if (!savedToVault) {
+    try {
+      pendingFullDataUrl = await blobToDataUrl(imageFile);
+    } catch (e) {
+      pendingFullDataUrl = thumbDataUrl;
+    }
+  }
+
+  const thumbRec = {
+    id: imgId,
+    vaultPath: relativePath,
+    thumbDataUrl,
+    pendingFullDataUrl,
+    mimeType,
+    width,
+    height,
+    size: imageFile.size || 0,
+    storedName,
+    createdAt: new Date().toISOString()
+  };
+  inlineThumbCache.set(imgId, thumbRec);
+  idbPutInlineThumb(thumbRec).catch(err => console.warn('Failed saving thumbnail to IndexedDB:', err));
+
+  const imgEl = document.createElement('img');
+  imgEl.className = 'rte-inline-img';
+  imgEl.setAttribute('data-img-id', imgId);
+  imgEl.setAttribute('data-vault-path', relativePath);
+  imgEl.setAttribute('alt', storedName);
+  imgEl.src = thumbDataUrl;
+
+  insertNodeAtRteCursor(editor, imgEl);
+  if (typeof scheduleActiveModalAutosave === 'function') {
+    scheduleActiveModalAutosave();
+  }
+
+  if (savedToVault) {
+    showToast(`🖼️ Screenshot saved to ${slug}/screenshots/`);
+  } else {
+    showToast('🖼️ Screenshot pasted (cached locally — connect Vault to sync full-res PNG)');
+  }
+}
+
+function attachInlineImageHandlers(containerEl) {
+  if (!containerEl) return;
+  containerEl.querySelectorAll('img.rte-inline-img').forEach(img => {
+    img.setAttribute('onclick', 'openInlineImageOverlay(event, this)');
+    img.setAttribute('title', 'Click to view full-resolution screenshot');
+    const imgId = img.getAttribute('data-img-id') || '';
+    const cached = imgId ? inlineThumbCache.get(imgId) : null;
+    if (cached && cached.thumbDataUrl) {
+      img.setAttribute('src', cached.thumbDataUrl);
+      img.removeAttribute('data-thumb-loading');
+    } else {
+      img.setAttribute('data-thumb-loading', '1');
+    }
+  });
+}
+
+async function hydrateInlineImagesInRoot(rootEl) {
+  if (!rootEl) return;
+  const imgs = Array.from(rootEl.querySelectorAll('img.rte-inline-img'));
+  if (imgs.length === 0) return;
+
+  await ensureInlineThumbCacheReady();
+
+  for (const img of imgs) {
+    const imgId = img.getAttribute('data-img-id') || '';
+    const vaultPath = img.getAttribute('data-vault-path') || '';
+    let rec = imgId ? inlineThumbCache.get(imgId) : null;
+    if (!rec && vaultPath) {
+      for (const candidate of inlineThumbCache.values()) {
+        if (candidate && candidate.vaultPath === vaultPath) {
+          rec = candidate;
+          break;
+        }
+      }
+    }
+
+    if (rec && rec.thumbDataUrl) {
+      if (img.getAttribute('src') !== rec.thumbDataUrl) {
+        img.src = rec.thumbDataUrl;
+      }
+      img.removeAttribute('data-thumb-loading');
+      continue;
+    }
+
+    // Fallback: if thumbnail wasn't in IndexedDB yet (e.g. synced from another folder), read from Vault & cache thumbnail
+    if (vaultPath && vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+      try {
+        const file = await readFileFromVault(vaultRuntime.handle, vaultPath);
+        if (file) {
+          const { thumbDataUrl, width, height } = await createInlineThumbnailFromBlob(file, 240);
+          if (thumbDataUrl) {
+            const resolvedId = imgId || uid('img');
+            const newRec = {
+              id: resolvedId,
+              vaultPath,
+              thumbDataUrl,
+              pendingFullDataUrl: '',
+              mimeType: file.type || 'image/png',
+              width,
+              height,
+              size: file.size || 0,
+              storedName: vaultPath.split('/').pop() || 'screenshot.png',
+              createdAt: new Date().toISOString()
+            };
+            inlineThumbCache.set(resolvedId, newRec);
+            idbPutInlineThumb(newRec).catch(() => {});
+            img.src = thumbDataUrl;
+            img.removeAttribute('data-thumb-loading');
+            continue;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // Placeholder badge if offline/unconnected and no cached thumbnail exists
+    if (!img.getAttribute('src')) {
+      const label = (vaultPath.split('/').pop() || 'Screenshot (Reconnect Vault)').replace(/[<>&"]/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="120" viewBox="0 0 220 120"><rect width="220" height="120" rx="8" fill="#1e293b"/><text x="110" y="54" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="12" font-weight="bold">🖼️ ${label.slice(0, 26)}</text><text x="110" y="74" text-anchor="middle" fill="#38bdf8" font-family="sans-serif" font-size="11">Click to reconnect Vault</text></svg>`;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      img.removeAttribute('data-thumb-loading');
+    }
+  }
+}
+
+async function resolveInlineImagesForPdfHtml(html) {
+  if (!html || !/<img[\s>]/i.test(html)) return html;
+  await ensureInlineThumbCacheReady();
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  const imgs = Array.from(container.querySelectorAll('img.rte-inline-img'));
+  for (const img of imgs) {
+    const imgId = img.getAttribute('data-img-id') || '';
+    const vaultPath = img.getAttribute('data-vault-path') || '';
+    const rec = imgId ? inlineThumbCache.get(imgId) : null;
+    let resolvedUrl = '';
+    if (vaultPath && vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+      try {
+        const file = await readFileFromVault(vaultRuntime.handle, vaultPath);
+        if (file) resolvedUrl = await blobToDataUrl(file);
+      } catch (e) {}
+    }
+    if (!resolvedUrl && rec?.pendingFullDataUrl) resolvedUrl = rec.pendingFullDataUrl;
+    if (!resolvedUrl && rec?.thumbDataUrl) resolvedUrl = rec.thumbDataUrl;
+    if (resolvedUrl) {
+      img.setAttribute('src', resolvedUrl);
+    } else {
+      img.remove();
+    }
+  }
+  return container.innerHTML;
+}
+
+async function copyImageBlobToClipboard(blob) {
+  if (!blob) return false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+      let pngBlob = blob;
+      if (blob.type !== 'image/png') {
+        const objUrl = URL.createObjectURL(blob);
+        pngBlob = await new Promise((resolve) => {
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const c = document.createElement('canvas');
+              c.width = im.naturalWidth || 100;
+              c.height = im.naturalHeight || 100;
+              c.getContext('2d').drawImage(im, 0, 0);
+              c.toBlob(b => resolve(b || blob), 'image/png');
+            } catch (e) {
+              resolve(blob);
+            } finally {
+              URL.revokeObjectURL(objUrl);
+            }
+          };
+          im.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            resolve(blob);
+          };
+          im.src = objUrl;
+        });
+      }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      showToast('📋 Screenshot image copied to clipboard');
+      return true;
+    }
+  } catch (err) {
+    console.warn('Clipboard image copy failed:', err);
+  }
+  alert('Your browser blocked copying image bytes directly. Use ⬇️ Download or 📁 Copy Path instead.');
+  return false;
+}
+
+async function openInlineImageOverlay(event, imgEl) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  if (!imgEl) return;
+
+  await ensureInlineThumbCacheReady();
+  const imgId = imgEl.getAttribute('data-img-id') || '';
+  const vaultPath = imgEl.getAttribute('data-vault-path') || '';
+  const rec = imgId ? inlineThumbCache.get(imgId) : null;
+  const storedName = (vaultPath ? vaultPath.split('/').pop() : '') || rec?.storedName || imgEl.getAttribute('alt') || 'screenshot.png';
+
+  // If Vault was previously linked and is in 'prompt' state, try reconnecting if not in cache
+  if ((!rec || !rec.pendingFullDataUrl) && vaultPath && vaultRuntime.handle && vaultRuntime.permission === 'prompt') {
+    await ensureVaultWriteReady({ promptConnect: false });
+  }
+
+  if (vaultRuntime.previewObjectUrl) {
+    try { URL.revokeObjectURL(vaultRuntime.previewObjectUrl); } catch (e) {}
+    vaultRuntime.previewObjectUrl = '';
+  }
+
+  let displayUrl = '';
+  let activeBlob = null;
+  let sourceLabel = '';
+  let fileSizeBytes = rec?.size || 0;
+
+  if (vaultPath && vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+    try {
+      const file = await readFileFromVault(vaultRuntime.handle, vaultPath);
+      if (file) {
+        activeBlob = file;
+        fileSizeBytes = file.size || fileSizeBytes;
+        vaultRuntime.previewObjectUrl = URL.createObjectURL(file);
+        displayUrl = vaultRuntime.previewObjectUrl;
+        sourceLabel = 'Full-res from Vault';
+      }
+    } catch (e) {}
+  }
+
+  if (!displayUrl && rec?.pendingFullDataUrl) {
+    displayUrl = rec.pendingFullDataUrl;
+    activeBlob = dataUrlToBlob(rec.pendingFullDataUrl);
+    sourceLabel = 'Local cache (pending Vault sync)';
+  }
+
+  if (!displayUrl && (rec?.thumbDataUrl || imgEl.getAttribute('src'))) {
+    displayUrl = rec?.thumbDataUrl || imgEl.getAttribute('src') || '';
+    activeBlob = displayUrl.startsWith('data:') ? dataUrlToBlob(displayUrl) : null;
+    sourceLabel = 'Cached thumbnail (reconnect Vault for full-res)';
+  }
+
+  if (!displayUrl) {
+    alert('Screenshot not found. Reconnect your Vault folder in Settings to load it.');
+    return;
+  }
+
+  vaultRuntime.activeLightboxBlob = activeBlob;
+  vaultRuntime.activeLightboxTargetImg = imgEl;
+
+  const safePath = esc(vaultPath).replace(/'/g, "\\'");
+  const safeStored = esc(storedName).replace(/'/g, "\\'");
+  const safeImgId = esc(imgId).replace(/'/g, "\\'");
+  const dimText = (rec?.width && rec?.height) ? `${rec.width}×${rec.height}px` : '';
+  const sizeText = fileSizeBytes ? formatStorageBytes(fileSizeBytes) : '';
+  const metaLine = [buildVaultFullLocalPath(vaultPath), dimText, sizeText, sourceLabel].filter(Boolean).join(' • ');
+
+  // Check if imgEl lives inside a currently open modal editor (#nBody / #tDesc / #stDesc)
+  const parentEditor = imgEl.closest('.rte-editor');
+  const canRemoveFromEditor = Boolean(parentEditor);
+
+  const box = document.getElementById('attachmentPreviewBox');
+  const bd = document.getElementById('attachmentPreviewBackdrop');
+  if (!box || !bd) return;
+
+  box.innerHTML = `
+    <div class="modal-header" style="margin-bottom:8px;">
+      <div style="min-width:0;flex:1;">
+        <h3 style="word-break:break-word;">🖼️ ${esc(storedName)}</h3>
+        <div class="field-hint" style="word-break:break-all;">${esc(metaLine)}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-xs btn-primary" onclick="copyImageBlobToClipboard(vaultRuntime.activeLightboxBlob)" title="Copy screenshot image back to clipboard">📋 Copy Image</button>
+        <button type="button" class="btn btn-xs" onclick="copyAttachmentFilename('${safeStored}', this)" title="Copy stored filename">📋 Name</button>
+        ${vaultPath ? `<button type="button" class="btn btn-xs" onclick="copyAttachmentFullPath('${safePath}', this)" title="Copy full OS path">📁 Path</button>` : ''}
+        <button type="button" class="btn btn-xs" onclick="downloadActiveLightboxImage('${safeStored}')" title="Download full-resolution image">⬇️ Download</button>
+        ${canRemoveFromEditor ? `<button type="button" class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="removeActiveLightboxImage('${safeImgId}','${safePath}')" title="Remove screenshot from note/task & move file to _trash/">🗑️ Remove</button>` : ''}
+        <button type="button" class="btn btn-xs btn-ghost" onclick="closeAttachmentPreviewModal()">✕</button>
+      </div>
+    </div>
+    <div class="att-preview-body" style="text-align:center;">
+      <img src="${displayUrl}" alt="${esc(storedName)}" />
+    </div>
+  `;
+  bd.classList.add('open');
+}
+
+function downloadActiveLightboxImage(fileName = 'screenshot.png') {
+  const blob = vaultRuntime.activeLightboxBlob;
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName || 'screenshot.png';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function removeActiveLightboxImage(imgId, vaultPath) {
+  if (!confirm('Remove this screenshot from the editor? If connected, the PNG file will also be moved to attachments/_trash/.')) return;
+  const targetImg = vaultRuntime.activeLightboxTargetImg;
+  if (targetImg && targetImg.parentNode) {
+    targetImg.parentNode.removeChild(targetImg);
+  }
+  if (imgId) {
+    inlineThumbCache.delete(imgId);
+    idbDeleteInlineThumb(imgId).catch(() => {});
+  }
+  if (vaultPath && vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+    await softDeleteVaultFile(vaultRuntime.handle, vaultPath);
+  }
+  if (typeof scheduleActiveModalAutosave === 'function') {
+    scheduleActiveModalAutosave();
+  }
+  closeAttachmentPreviewModal();
+  showToast('Screenshot removed (moved to _trash)');
 }
 
 // --------------------- ATTACHMENTS (MODALS, TO-DO PANE, PREVIEW) ---------------------
@@ -20531,7 +21229,7 @@ function renderVaultSettingsCardInnerHtml() {
 │   ├── notes-index.json         # Lightweight note index
 │   └── note_&lt;id&gt;.json           # One file per note
 ├── attachments/
-│   ├── &lt;project-name&gt;/          # Uploaded .docx, .pptx, .pdf, images (date-prefixed)
+│   ├── &lt;project-name&gt;/          # Uploaded .docx, .pptx, .pdf + screenshots/ (pasted PNGs)
 │   ├── general/                 # Standalone / unlinked attachments
 │   └── _trash/                  # Soft-deleted attachments (safe recovery)
 └── backups/
@@ -20727,7 +21425,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.95';
+const CADENCE_VERSION = 'v1.96';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
