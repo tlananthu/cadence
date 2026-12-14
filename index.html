@@ -3629,7 +3629,190 @@
     flex-wrap: wrap;
   }
 
-  /* Theme-aware search keyword highlight */
+  /* Local Vault & File Attachments */
+  .vault-status-btn {
+    white-space: nowrap;
+    gap: 5px;
+  }
+  .vault-status-btn.is-connected {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: rgba(16, 185, 129, 0.42);
+  }
+  .vault-status-btn.is-prompt {
+    background: var(--warning-soft);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.55);
+  }
+  .vault-status-btn.is-syncing {
+    background: var(--info-soft);
+    color: var(--info);
+    border-color: rgba(14, 165, 233, 0.45);
+  }
+  .vault-status-btn.is-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: rgba(239, 68, 68, 0.45);
+  }
+  .vault-tree-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.77rem;
+    line-height: 1.5;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text-muted);
+    overflow-x: auto;
+    white-space: pre;
+    margin: 10px 0 12px;
+  }
+  .att-box {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .att-box.is-dragover {
+    border-color: var(--primary);
+    border-style: solid;
+    background: var(--primary-soft);
+  }
+  .att-box-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .att-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .att-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.81rem;
+  }
+  .att-row-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+  .att-row-icon {
+    font-size: 1rem;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .att-row-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .att-row-name {
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+    line-height: 1.3;
+  }
+  .att-row-meta {
+    font-size: 0.71rem;
+    color: var(--text-muted);
+    word-break: break-all;
+    margin-top: 1px;
+  }
+  .att-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .att-inline-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+  }
+  .att-inline-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 0.73rem;
+    color: var(--text);
+    max-width: 100%;
+  }
+  .att-inline-chip-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+  }
+  .att-chip-act {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0 3px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 4px;
+    line-height: 1.3;
+  }
+  .att-chip-act:hover {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .att-preview-body {
+    margin-top: 10px;
+    max-height: 70vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    padding: 10px;
+  }
+  .att-preview-body img {
+    display: block;
+    max-width: 100%;
+    max-height: 65vh;
+    margin: 0 auto;
+    border-radius: 6px;
+  }
+  .att-preview-body iframe {
+    width: 100%;
+    height: 65vh;
+    border: none;
+    border-radius: 6px;
+    background: #fff;
+  }
+  .att-preview-body pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+
+    /* Theme-aware search keyword highlight */
   mark.search-hl {
     background: var(--search-hl-bg);
     color: var(--search-hl-text);
@@ -3658,7 +3841,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.94</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.95</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3695,7 +3878,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.94 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.95 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -3719,6 +3902,7 @@
         <strong id="activeTimerClock">00:00:00</strong>
         <button class="btn btn-xs btn-danger" onclick="stopActiveTimer()">Stop</button>
       </div>
+      <button type="button" class="btn btn-sm vault-status-btn" id="vaultStatusBtn" onclick="handleTopbarVaultBtnClick()" title="Connect a local folder (e.g. Google Drive sync folder) for auto-save &amp; file attachments">📂 Vault</button>
       <button class="btn btn-sm" id="reminderBtn" onclick="toggleReminders()" title="Enable browser notification reminders for due and upcoming planned tasks">🔔 Reminders: Off</button>
       <button class="btn btn-sm btn-ghost" onclick="openShortcutsModal()" title="View keyboard shortcuts (press ?)">⌨️</button>
       <button class="btn btn-primary btn-sm" onclick="openQuickAddTaskModal()" title="Quick Add Task (Shortcut: N or Q)">+ New Task</button>
@@ -3731,6 +3915,11 @@
 <!-- Generic Modal -->
 <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
   <div class="modal" id="modalBox"></div>
+</div>
+
+<!-- Attachment Preview Overlay (stacks above Task/Subtask/Note modals) -->
+<div class="modal-backdrop" id="attachmentPreviewBackdrop" style="z-index:150;" onclick="if(event.target===this) closeAttachmentPreviewModal()">
+  <div class="modal modal-wide-content" id="attachmentPreviewBox" style="max-width:960px;"></div>
 </div>
 
 <button class="fab-quick-add no-print" onclick="openQuickAddTaskModal()" title="Quick Add Task (concise popup) — Shortcut: N">⚡ Quick Add Task</button>
@@ -3749,6 +3938,7 @@ const IDB_NAME = 'WorkFlowManagerDB';
 const IDB_VERSION = 2;
 const IDB_STORE = 'appState';
 const IDB_KEY = 'main';
+const IDB_VAULT_HANDLE_KEY = 'vaultDirHandle';
 const IDB_NOTES_META = 'notesMeta';
 const IDB_NOTES_BODY = 'notesBody';
 const IDB_NOTES_INDEX = 'notesSearchIndex';
@@ -3817,6 +4007,36 @@ async function idbSetState(data) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetVaultHandle() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).get(IDB_VAULT_HANDLE_KEY);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSetVaultHandle(dirHandle) {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(dirHandle, IDB_VAULT_HANDLE_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbDeleteVaultHandle() {
+  const db = await openAppDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(IDB_VAULT_HANDLE_KEY);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -4008,7 +4228,11 @@ let state = {
     calendarAutoSyncHourly: true,
     myName: '',
     myTeam: '',
-    defaultTaskView: 'list' // list | todo | kanban
+    defaultTaskView: 'list', // list | todo | kanban
+    vaultAutoSave: true,
+    vaultDailyBackup: true,
+    vaultLocalBasePath: '',
+    vaultFolderName: ''
   },
   activeTimer: null, // { taskId, subtaskId, startedAt }
   ui: {
@@ -4123,7 +4347,7 @@ async function loadState() {
       state.calendarEvents = idbData.calendarEvents || [];
       state.assignees = idbData.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, idbData.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list', vaultAutoSave: true, vaultDailyBackup: true, vaultLocalBasePath: '', vaultFolderName: '' }, idbData.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = idbData.savedTaskFilters || [];
       state.defaultTaskFilter = idbData.defaultTaskFilter || null;
@@ -4154,7 +4378,7 @@ async function loadState() {
       state.calendarEvents = parsed.calendarEvents || [];
       state.assignees = parsed.assignees || [];
       syncAssigneesFromTasks();
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list', vaultAutoSave: true, vaultDailyBackup: true, vaultLocalBasePath: '', vaultFolderName: '' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
@@ -4326,6 +4550,9 @@ function saveState() {
     // Ignore localStorage quota error since IndexedDB handles large datasets
   }
   updateTodayBadge();
+  if (typeof scheduleVaultStateSave === 'function') {
+    scheduleVaultStateSave();
+  }
 }
 
 // ===================== HELPERS =====================
@@ -5199,7 +5426,7 @@ function importBackup(event) {
       syncAssigneesFromTasks();
       state.savedTaskFilters = parsed.savedTaskFilters || [];
       state.defaultTaskFilter = parsed.defaultTaskFilter || null;
-      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list' }, parsed.settings || {});
+      state.settings = Object.assign({ proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list', vaultAutoSave: true, vaultDailyBackup: true, vaultLocalBasePath: '', vaultFolderName: '' }, parsed.settings || {});
       state.ui.taskViewMode = getDefaultTaskViewMode();
       const importedTodoW = Number(state.settings && state.settings.todoDetailWidth);
       if (Number.isFinite(importedTodoW) && importedTodoW >= 300) {
@@ -5429,8 +5656,9 @@ function performNoteAutosave(ctx, { synchronous = false } = {}) {
     .map(x => x.trim().replace(/^#+/, '').toLowerCase())
     .filter(Boolean);
 
+  const curAttachments = getCurrentModalAttachments('note');
   // Don't create a completely empty brand-new note
-  if (!ctx.entityId && !draftTitle && !plainBody && manualTags.length === 0) {
+  if (!ctx.entityId && !draftTitle && !plainBody && manualTags.length === 0 && curAttachments.length === 0) {
     ctx.dirty = false;
     updateModalAutosaveBadge('idle');
     return false;
@@ -5447,6 +5675,7 @@ function performNoteAutosave(ctx, { synchronous = false } = {}) {
     projectId: projEl?.value || '',
     taskId: taskEl?.value || '',
     tags: manualTags,
+    attachments: curAttachments,
     bodyHtml: draftBody,
     createdAt: existingMeta ? existingMeta.createdAt : nowIso,
     updatedAt: nowIso
@@ -5472,6 +5701,7 @@ function performNoteAutosave(ctx, { synchronous = false } = {}) {
       projectId: rec.meta.projectId,
       taskId: rec.meta.taskId,
       tags: rec.meta.tags,
+      attachments: rec.meta.attachments || [],
       bodyHtml: rec.body.bodyHtml,
       createdAt: rec.meta.createdAt,
       updatedAt: rec.meta.updatedAt
@@ -5492,6 +5722,9 @@ function performNoteAutosave(ctx, { synchronous = false } = {}) {
     })
     .catch(err => console.warn('Auto-save note to IndexedDB failed:', err));
 
+  if (typeof scheduleVaultNoteSave === 'function') {
+    scheduleVaultNoteSave(rec.meta.id);
+  }
   ctx.dirty = false;
   ctx.hasSaved = true;
   pendingRenderAfterModal = true;
@@ -5621,7 +5854,8 @@ function performTaskAutosave(ctx) {
   const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, existingTask?.category || 'Administrative');
 
   // Don't create a completely empty brand-new task
-  if (!existingTask && !rawTitle && !plainDesc && builtSubtasks.length === 0) {
+  const curTaskAttachments = getCurrentModalAttachments('task');
+  if (!existingTask && !rawTitle && !plainDesc && builtSubtasks.length === 0 && curTaskAttachments.length === 0) {
     ctx.dirty = false;
     updateModalAutosaveBadge('idle');
     return false;
@@ -5650,7 +5884,8 @@ function performTaskAutosave(ctx) {
       return selVal;
     })(),
     learningProgress: Number(document.getElementById('tLearningProgress')?.value || 0),
-    recurrence: document.getElementById('tRecurrence')?.value || 'none'
+    recurrence: document.getElementById('tRecurrence')?.value || 'none',
+    attachments: curTaskAttachments
   };
 
   if (!Array.isArray(state.tasks)) state.tasks = [];
@@ -5685,7 +5920,8 @@ function performSubtaskAutosave(ctx) {
   const safeDesc = sanitizeNoteHtml(descEl.innerHTML || '');
   const plainDesc = htmlToPlainText(safeDesc);
 
-  if (!existing && !rawTitle && !plainDesc) {
+  const curSubAttachments = getCurrentModalAttachments('subtask');
+  if (!existing && !rawTitle && !plainDesc && curSubAttachments.length === 0) {
     ctx.dirty = false;
     updateModalAutosaveBadge('idle');
     return false;
@@ -5700,7 +5936,8 @@ function performSubtaskAutosave(ctx) {
     plannedDate: document.getElementById('stPlannedDate')?.value || '',
     plannedStartTime: document.getElementById('stPlannedTime')?.value || '',
     estimatedHours: Number(document.getElementById('stEstHours')?.value || 0),
-    blockedByTaskId: document.getElementById('stBlockedBy')?.value || ''
+    blockedByTaskId: document.getElementById('stBlockedBy')?.value || '',
+    attachments: curSubAttachments
   };
 
   if (existing) {
@@ -7327,7 +7564,7 @@ function renderTaskList(tasks) {
             ${t.plannedDate ? `<span>🗓 Planned: ${esc(t.plannedDate)}${t.plannedStartTime ? ` at ${esc(t.plannedStartTime)}` : ''}</span>` : ''}
             ${t.externalRef ? `<span>🔗 Ref: <strong>${esc(t.externalRef)}</strong></span>` : ''}
           </div>
-          <div onclick="event.stopPropagation()">${renderIntegrationActions(t, null)}</div>
+          <div onclick="event.stopPropagation()">${renderIntegrationActions(t, null)}${renderInlineAttachmentChips(t.attachments)}</div>
 
           ${allSubs.length > 0 ? `
             <div class="progress-wrap">
@@ -7378,6 +7615,7 @@ function renderTaskList(tasks) {
                       ${sTeam ? `<span class="badge b-cat clickable-team-badge" onclick="event.stopPropagation();filterByTeamName('${safeSTeam}')" title="Click to show tasks & subtasks for team ${esc(sTeam)}">🏷️ ${esc(sTeam)}</span>` : ''}
                       ${sub.dueDate ? `<span style="font-size:0.76rem;${isSubtaskOverdue(sub) ? 'color:var(--danger);font-weight:700;' : 'color:var(--text-muted);'}">${isSubtaskOverdue(sub) ? '🔥 Overdue ' : 'Due '}${esc(sub.dueDate)}</span>` : ''}
                       ${sub.plannedDate ? `<span style="font-size:0.76rem;color:var(--text-muted)">Planned ${esc(sub.plannedDate)} ${esc(sub.plannedStartTime || '')}</span>` : ''}
+                      ${(sub.attachments && sub.attachments.length) ? `<span class="badge b-todo" title="${sub.attachments.length} file attachment${sub.attachments.length === 1 ? '' : 's'}">📎 ${sub.attachments.length}</span>` : ''}
                       ${renderSubtaskDependencyBadge(sub)}
                     </div>
                   </div>
@@ -7703,6 +7941,7 @@ function renderTodoView(tasks) {
           <div class="ms-todo-row-meta">
             <span>📁 ${esc(proj ? proj.name : 'No project')}</span>
             ${subs.length ? `<span>☑ ${doneSubs} of ${subs.length}</span>` : ''}
+            ${(t.attachments && t.attachments.length) ? `<span title="${t.attachments.length} file attachment${t.attachments.length === 1 ? '' : 's'}">📎 ${t.attachments.length}</span>` : ''}
             ${renderTodoDueDateControl(t.id, null, t.dueDate, { isOverdue: isTaskOverdue, isDueToday: isTaskDueToday, asBadge: false })}
             ${t.assignee ? `<span>👤 ${esc(t.assignee)}</span>` : ''}
             ${t.status === 'In progress' ? `<span style="color:var(--info);font-weight:600;">● In progress</span>` : ''}
@@ -7776,6 +8015,8 @@ function renderTodoView(tasks) {
             ? `<div class="rte-rendered" style="font-size:0.85rem;color:var(--text);">${renderRichHtmlForDisplay(t.description)}</div>`
             : `<div style="font-size:0.8rem;color:var(--text-muted);font-style:italic;">No description yet. Click to add details.</div>`}
         </div>
+
+        ${renderTodoDetailAttachmentsSection(t)}
 
         <div class="ms-todo-section">
           <div class="ms-todo-section-title">
@@ -8098,6 +8339,7 @@ function openTaskModal(taskId = null, opts = {}) {
       })
     : [];
 
+  initModalAttachments('task', t?.attachments || [], () => (document.getElementById('tProject')?.value || t?.projectId || ''));
   const activeProjects = state.projects.filter(p => !p.archived || (t && t.projectId === p.id));
   const defProj = getDefaultProject();
   const defaultProjId = t ? t.projectId : (defProj?.id || activeProjects[0]?.id || state.projects[0].id);
@@ -8174,6 +8416,8 @@ function openTaskModal(taskId = null, opts = {}) {
         </div>
         <div id="tSubtaskGridRows"></div>
       </div>
+
+      ${renderModalAttachmentsSectionHtml('taskAttachmentsBox')}
 
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;">
         <span style="font-size:0.8rem;color:var(--text-muted);">
@@ -8332,7 +8576,8 @@ function saveTaskForm(e, taskId) {
         return selVal;
       })(),
       learningProgress: Number(document.getElementById('tLearningProgress')?.value || 0),
-      recurrence: document.getElementById('tRecurrence')?.value || 'none'
+      recurrence: document.getElementById('tRecurrence')?.value || 'none',
+      attachments: getCurrentModalAttachments('task')
     };
 
     const builtSubtasks = buildSubtasksFromTaskModalGrid(existingTask, payload.category || 'Administrative', { registerAssignees: true });
@@ -8416,6 +8661,7 @@ function openSubtaskModal(taskId, subId = null) {
   if (!t) return;
   const s = subId ? (t.subtasks || []).find(x => x.id === subId) : null;
 
+  initModalAttachments('subtask', s?.attachments || [], () => t.projectId || '');
   const hasExtraSubValues = Boolean(s && (
     (s.status && s.status !== 'To do') ||
     (s.category && s.category !== t.category) ||
@@ -8467,6 +8713,8 @@ function openSubtaskModal(taskId, subId = null) {
         <div class="rte-editor desc-editor" id="stDesc" contenteditable="true" data-placeholder="Details or notes for this subtask...">${sanitizeNoteHtml(s?.description || '')}</div>
         <div class="field-hint">Tips: <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96;</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippet.</div>
       </div>
+
+      ${renderModalAttachmentsSectionHtml('subtaskAttachmentsBox')}
 
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;">
         <span style="font-size:0.8rem;color:var(--text-muted);">
@@ -8556,7 +8804,8 @@ function saveSubtaskForm(e, taskId, subId) {
     plannedDate: document.getElementById('stPlannedDate').value,
     plannedStartTime: document.getElementById('stPlannedTime').value,
     estimatedHours: Number(document.getElementById('stEstHours').value || 0),
-    blockedByTaskId: document.getElementById('stBlockedBy')?.value || ''
+    blockedByTaskId: document.getElementById('stBlockedBy')?.value || '',
+    attachments: getCurrentModalAttachments('subtask')
   };
   const existing = resolvedSubId ? t.subtasks.find(x => x.id === resolvedSubId) : null;
   if (existing) {
@@ -9079,12 +9328,17 @@ function buildNoteRecords(rawNote) {
   const compactSnippet = plainText.length > 260 ? (plainText.slice(0, 257).trimEnd() + '…') : plainText;
   const words = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
 
+  const attachments = Array.isArray(rawNote?.attachments)
+    ? rawNote.attachments.map(normalizeAttachment).filter(Boolean)
+    : [];
   const meta = {
     id,
     title,
     color: normalizeHighlightColor(rawNote?.color || ''),
     snippet: compactSnippet,
     tags,
+    attachments,
+    attachmentCount: attachments.length,
     projectId: rawNote?.projectId || '',
     taskId: rawNote?.taskId || '',
     createdAt,
@@ -9363,6 +9617,7 @@ async function exportAllNotesFull() {
       projectId: m.projectId || '',
       taskId: m.taskId || '',
       tags: m.tags || [],
+      attachments: Array.isArray(m.attachments) ? m.attachments : [],
       createdAt: m.createdAt,
       updatedAt: m.updatedAt || m.createdAt
     };
@@ -9561,6 +9816,7 @@ function renderSingleNoteCardHtml(n, activeTag) {
             ${n.wordCount ? `<span>${n.wordCount} words</span>` : ''}
             ${n.hasCode ? `<span title="Contains code snippet">💻 Code</span>` : ''}
             ${n.hasTable ? `<span title="Contains table">⊞ Table</span>` : ''}
+            ${(n.attachments && n.attachments.length) ? `<span title="${n.attachments.length} file attachment${n.attachments.length === 1 ? '' : 's'}">📎 ${n.attachments.length}</span>` : ''}
           </div>
         </div>
       </div>
@@ -9840,6 +10096,7 @@ async function openNoteModal(noteId = null) {
     bodyHtml = bodyRec ? bodyRec.bodyHtml : (meta.snippet ? `<p>${esc(meta.snippet)}</p>` : '');
   }
 
+  initModalAttachments('note', meta?.attachments || [], () => (document.getElementById('nProject')?.value || meta?.projectId || ''));
   const activeQuery = (state.ui.noteSearch || '').trim();
   const matchedTerms = (meta && activeQuery)
     ? (lastNotesSearchResult.termsById.get(meta.id) || [activeQuery])
@@ -9899,6 +10156,9 @@ async function openNoteModal(noteId = null) {
           ${renderRteToolbar('nBody')}
           <div class="rte-editor" id="nBody" contenteditable="true">${sanitizeNoteHtml(bodyHtml)}</div>
           <div class="field-hint">Tips: <strong>Ctrl+Shift+H</strong> highlights selection/line • <strong>Tab / Shift+Tab</strong> nests bullets • <strong>Ctrl+Enter</strong> marks/unmarks line done • <strong>Ctrl+&#96; / Ctrl+E</strong> inline code • <code>&#96;&#96;&#96;</code> + Enter for code snippets.</div>
+        </div>
+        <div style="margin-top:12px;">
+          ${renderModalAttachmentsSectionHtml('noteAttachmentsBox')}
         </div>
       </div>
       <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
@@ -11651,6 +11911,7 @@ async function saveNoteForm(e, noteId) {
     projectId: document.getElementById('nProject').value,
     taskId: document.getElementById('nTask').value,
     tags: manualTags,
+    attachments: getCurrentModalAttachments('note'),
     bodyHtml: draftBody,
     createdAt: existingMeta ? existingMeta.createdAt : nowIso,
     updatedAt: nowIso
@@ -11672,6 +11933,9 @@ async function saveNoteForm(e, noteId) {
     console.warn('Failed writing note to IndexedDB:', err);
     alert('Warning: Browser storage could not save this note. Try exporting a backup.');
   });
+  if (typeof scheduleVaultNoteSave === 'function') {
+    scheduleVaultNoteSave(rec.meta.id);
+  }
 
   closeModal({ skipAutosave: true, skipRender: true });
   render();
@@ -11692,6 +11956,9 @@ async function deleteNote(id) {
     }
   } catch (e) {}
   idbDeleteNoteRecord(targetId).catch(err => console.warn('Failed deleting note from IndexedDB:', err));
+  if (typeof scheduleVaultNoteDelete === 'function') {
+    scheduleVaultNoteDelete(targetId);
+  }
   closeModal({ skipAutosave: true, skipRender: true });
   render();
   showToast('Note deleted');
@@ -11840,6 +12107,9 @@ async function executeImportNotesForm(e) {
     }
   }
 
+  if (typeof scheduleVaultNoteSave === 'function') {
+    records.forEach(r => scheduleVaultNoteSave(r.meta.id));
+  }
   closeModal();
   render();
   showToast(`Imported ${records.length} note${records.length > 1 ? 's' : ''} into IndexedDB & search index`);
@@ -18944,6 +19214,10 @@ document.addEventListener('keydown', (e) => {
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
 
   if (e.key === 'Escape') {
+    if (isAttachmentPreviewOpen()) {
+      closeAttachmentPreviewModal();
+      return;
+    }
     closeModal();
     toggleSidebar(false);
     return;
@@ -19029,12 +19303,1261 @@ function renderIntegrationActions(task, subtask = null, inline = false) {
   return `<div class="integration-bar">${chips.join('')}</div>`;
 }
 
+
+// ===================== LOCAL VAULT (FILE SYSTEM ACCESS API + ATTACHMENTS) =====================
+const VAULT_MAX_DAILY_BACKUPS = 14;
+const VAULT_STATE_FILENAME = 'cadence-state.json';
+
+const vaultRuntime = {
+  handle: null,
+  permission: 'none', // 'unsupported' | 'none' | 'prompt' | 'granted'
+  syncing: false,
+  lastSyncedAt: '',
+  lastError: '',
+  lastKnownStateMtime: 0,
+  stateSaveTimer: null,
+  noteSyncTimer: null,
+  pendingNoteIds: new Set(),
+  pendingDeletedNoteIds: new Set(),
+  dailyBackupDoneDate: '',
+  previewObjectUrl: ''
+};
+
+let tempModalAttachments = [];
+let tempModalAttachmentCtx = { type: '', getProjectId: () => '' };
+
+function isFileSystemAccessSupported() {
+  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+}
+
+function normalizeAttachment(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const relativePath = String(raw.relativePath || '').trim().replace(/^\/+/, '');
+  const name = String(raw.name || raw.storedName || '').trim();
+  const storedName = String(raw.storedName || (relativePath ? relativePath.split('/').pop() : name) || '').trim();
+  if (!name && !storedName) return null;
+  return {
+    id: String(raw.id || uid('att')),
+    name: name || storedName,
+    storedName: storedName || name,
+    relativePath: relativePath || `attachments/general/${storedName || name}`,
+    size: Number(raw.size || 0),
+    mimeType: String(raw.mimeType || ''),
+    addedAt: raw.addedAt || new Date().toISOString()
+  };
+}
+
+function slugifyVaultSegment(str, fallback = 'general') {
+  const cleaned = String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return cleaned || fallback;
+}
+
+function getProjectAttachmentFolderSlug(projectId) {
+  if (!projectId) return 'general';
+  const proj = getProject(projectId);
+  if (!proj || !proj.name) return 'general';
+  return slugifyVaultSegment(proj.name, 'general');
+}
+
+function sanitizeVaultFileName(rawName) {
+  const clean = String(rawName || 'file')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return clean || 'file';
+}
+
+function splitFileStemAndExt(fileName) {
+  const idx = fileName.lastIndexOf('.');
+  if (idx <= 0 || idx === fileName.length - 1) {
+    return { stem: fileName, ext: '' };
+  }
+  return { stem: fileName.slice(0, idx), ext: fileName.slice(idx) };
+}
+
+function getFileTypeIcon(name, mimeType = '') {
+  const lower = String(name || '').toLowerCase();
+  const mime = String(mimeType || '').toLowerCase();
+  if (/\.(docx?|rtf|odt)$/.test(lower)) return '📘';
+  if (/\.(pptx?|key|odp)$/.test(lower)) return '📙';
+  if (/\.(xlsx?|csv|ods)$/.test(lower)) return '📗';
+  if (/\.pdf$/.test(lower) || mime === 'application/pdf') return '📕';
+  if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(lower) || mime.startsWith('image/')) return '🖼️';
+  if (/\.(mp4|mov|webm|mkv|avi|mp3|wav|m4a)$/.test(lower) || mime.startsWith('video/') || mime.startsWith('audio/')) return '🎬';
+  if (/\.(zip|rar|7z|tar|gz)$/.test(lower)) return '🗜️';
+  if (/\.(md|txt|json|sql|xml|ya?ml|html?|css|js|ts|py|log)$/.test(lower) || mime.startsWith('text/')) return '📝';
+  return '📎';
+}
+
+function isAttachmentPreviewable(att) {
+  if (!att) return false;
+  const lower = String(att.storedName || att.name || '').toLowerCase();
+  const mime = String(att.mimeType || '').toLowerCase();
+  if (/\.(png|jpe?g|gif|webp|svg|bmp)$/.test(lower) || mime.startsWith('image/')) return true;
+  if (/\.pdf$/.test(lower) || mime === 'application/pdf') return true;
+  if (/\.(txt|md|csv|json|log|sql|xml|ya?ml|html?|css|js|ts|py)$/.test(lower) || mime.startsWith('text/')) return true;
+  return false;
+}
+
+function buildVaultFullLocalPath(relativePath) {
+  const rel = String(relativePath || '').replace(/^\/+/, '');
+  const baseRaw = String(state.settings?.vaultLocalBasePath || '').trim().replace(/[\\/]+$/, '');
+  if (baseRaw) {
+    const isWin = baseRaw.includes('\\') || /^[a-zA-Z]:/.test(baseRaw);
+    const sep = isWin ? '\\' : '/';
+    const relJoined = rel.split('/').join(sep);
+    return `${baseRaw}${sep}${relJoined}`;
+  }
+  const folderName = vaultRuntime.handle?.name || state.settings?.vaultFolderName || '';
+  return folderName ? `${folderName}/${rel}` : rel;
+}
+
+function copyVaultTextToClipboard(text, btnEl, toastPrefix = 'Copied') {
+  if (!text) return;
+  const done = () => {
+    if (btnEl) {
+      const prevHtml = btnEl.dataset.prevHtml || btnEl.innerHTML;
+      btnEl.dataset.prevHtml = prevHtml;
+      btnEl.innerHTML = '✓';
+      clearTimeout(btnEl._copyTimer);
+      btnEl._copyTimer = setTimeout(() => {
+        btnEl.innerHTML = btnEl.dataset.prevHtml || prevHtml;
+      }, 1300);
+    }
+    showToast(`${toastPrefix}: ${text}`);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      fallbackCopyText(text);
+      done();
+    });
+  } else {
+    fallbackCopyText(text);
+    done();
+  }
+}
+
+function copyAttachmentFilename(storedName, btnEl) {
+  copyVaultTextToClipboard(storedName, btnEl, 'Copied filename');
+}
+
+function copyAttachmentFullPath(relativePath, btnEl) {
+  const fullPath = buildVaultFullLocalPath(relativePath);
+  const hasBase = Boolean((state.settings?.vaultLocalBasePath || '').trim());
+  copyVaultTextToClipboard(fullPath, btnEl, hasBase ? 'Copied full path' : 'Copied vault path');
+}
+
+function updateVaultStatusUI() {
+  const btn = document.getElementById('vaultStatusBtn');
+  if (btn) {
+    btn.classList.remove('is-connected', 'is-prompt', 'is-syncing', 'is-error');
+    if (!isFileSystemAccessSupported()) {
+      btn.textContent = '📂 Vault (N/A)';
+      btn.title = 'File System Access API requires a desktop Chromium browser (Chrome, Edge, or Brave).';
+    } else if (vaultRuntime.syncing) {
+      btn.classList.add('is-syncing');
+      btn.textContent = '⏳ Syncing…';
+      btn.title = `Syncing to "${vaultRuntime.handle?.name || 'Vault'}"…`;
+    } else if (vaultRuntime.handle && vaultRuntime.permission === 'granted') {
+      btn.classList.add(vaultRuntime.lastError ? 'is-error' : 'is-connected');
+      btn.textContent = vaultRuntime.lastError ? '⚠️ Vault Error' : `📂 ${vaultRuntime.handle.name} ✓`;
+      const syncInfo = vaultRuntime.lastSyncedAt
+        ? `Last synced: ${new Date(vaultRuntime.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+        : 'Connected & ready';
+      btn.title = vaultRuntime.lastError
+        ? `Vault sync error: ${vaultRuntime.lastError}\nClick to open Vault settings`
+        : `Connected to local vault folder "${vaultRuntime.handle.name}"\n${syncInfo}\nClick to open Vault settings`;
+    } else if (vaultRuntime.handle && vaultRuntime.permission === 'prompt') {
+      btn.classList.add('is-prompt');
+      btn.textContent = '🔓 Reconnect Vault';
+      btn.title = `Click once to re-enable auto-save & attachments for "${vaultRuntime.handle.name}"`;
+    } else {
+      btn.textContent = '📂 Connect Vault';
+      btn.title = 'Connect a local Google Drive sync folder for auto-save & file attachments';
+    }
+  }
+  if (state.ui.view === 'settings') {
+    const cardWrap = document.getElementById('vaultSettingsCardHost');
+    if (cardWrap) cardWrap.innerHTML = renderVaultSettingsCardInnerHtml();
+  }
+}
+
+async function handleTopbarVaultBtnClick() {
+  if (!isFileSystemAccessSupported()) {
+    switchView('settings');
+    showToast('Local Vault requires desktop Chrome, Edge, or Brave');
+    return;
+  }
+  if (vaultRuntime.handle && vaultRuntime.permission === 'prompt') {
+    await reconnectLocalVaultPermission();
+    return;
+  }
+  switchView('settings');
+}
+
+async function getVaultSubDir(rootHandle, segments, create = true) {
+  let cur = rootHandle;
+  for (const seg of segments) {
+    if (!seg) continue;
+    cur = await cur.getDirectoryHandle(seg, { create });
+  }
+  return cur;
+}
+
+async function getVaultFileHandleByPath(rootHandle, relativePath, create = false) {
+  const parts = String(relativePath || '').split('/').filter(Boolean);
+  if (parts.length === 0) throw new Error('Invalid relative path');
+  const fileName = parts.pop();
+  const dir = parts.length > 0 ? await getVaultSubDir(rootHandle, parts, create) : rootHandle;
+  const fileHandle = await dir.getFileHandle(fileName, { create });
+  return { dir, fileName, fileHandle };
+}
+
+async function writeTextFileToVault(rootHandle, relativePath, text) {
+  const { fileHandle } = await getVaultFileHandleByPath(rootHandle, relativePath, true);
+  const writable = await fileHandle.createWritable();
+  await writable.write(text);
+  await writable.close();
+  const file = await fileHandle.getFile();
+  return file.lastModified || Date.now();
+}
+
+async function writeBinaryFileToVault(rootHandle, relativePath, fileOrBlob) {
+  const { fileHandle } = await getVaultFileHandleByPath(rootHandle, relativePath, true);
+  const writable = await fileHandle.createWritable();
+  await writable.write(fileOrBlob);
+  await writable.close();
+  return fileHandle;
+}
+
+async function readTextFileFromVault(rootHandle, relativePath) {
+  try {
+    const { fileHandle } = await getVaultFileHandleByPath(rootHandle, relativePath, false);
+    const file = await fileHandle.getFile();
+    const text = await file.text();
+    return { text, lastModified: file.lastModified || 0, size: file.size || 0 };
+  } catch (err) {
+    if (err && (err.name === 'NotFoundError' || err.name === 'TypeMismatchError')) return null;
+    throw err;
+  }
+}
+
+async function readFileFromVault(rootHandle, relativePath) {
+  try {
+    const { fileHandle } = await getVaultFileHandleByPath(rootHandle, relativePath, false);
+    return await fileHandle.getFile();
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') return null;
+    throw err;
+  }
+}
+
+async function resolveUniqueVaultFilename(dirHandle, desiredName) {
+  const { stem, ext } = splitFileStemAndExt(desiredName);
+  let candidate = desiredName;
+  for (let i = 1; i <= 500; i++) {
+    try {
+      await dirHandle.getFileHandle(candidate, { create: false });
+      candidate = `${stem}_${i + 1}${ext}`;
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') return candidate;
+      throw err;
+    }
+  }
+  return `${stem}_${Date.now()}${ext}`;
+}
+
+async function softDeleteVaultFile(rootHandle, relativePath) {
+  if (!rootHandle || !relativePath) return false;
+  try {
+    const { dir, fileName, fileHandle } = await getVaultFileHandleByPath(rootHandle, relativePath, false);
+    const trashDir = await getVaultSubDir(rootHandle, ['attachments', '_trash'], true);
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const trashName = await resolveUniqueVaultFilename(trashDir, `${ts}_${fileName}`);
+    const origFile = await fileHandle.getFile();
+    const trashFileHandle = await trashDir.getFileHandle(trashName, { create: true });
+    const writable = await trashFileHandle.createWritable();
+    await writable.write(origFile);
+    await writable.close();
+    await dir.removeEntry(fileName);
+    return true;
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') return false;
+    console.warn('Could not move file to attachments/_trash:', err);
+    return false;
+  }
+}
+
+function buildVaultStatePayload() {
+  return {
+    app: 'Cadence Personal Work Manager',
+    version: 2,
+    savedAt: new Date().toISOString(),
+    projects: state.projects,
+    tasks: state.tasks,
+    timeEntries: state.timeEntries,
+    calendarEvents: state.calendarEvents,
+    assignees: state.assignees,
+    savedTaskFilters: state.savedTaskFilters,
+    defaultTaskFilter: state.defaultTaskFilter,
+    settings: state.settings
+  };
+}
+
+async function initLocalVaultOnBoot() {
+  if (!isFileSystemAccessSupported()) {
+    vaultRuntime.permission = 'unsupported';
+    updateVaultStatusUI();
+    return;
+  }
+  try {
+    const savedHandle = await idbGetVaultHandle();
+    if (!savedHandle) {
+      vaultRuntime.handle = null;
+      vaultRuntime.permission = 'none';
+      updateVaultStatusUI();
+      return;
+    }
+    vaultRuntime.handle = savedHandle;
+    const perm = await savedHandle.queryPermission({ mode: 'readwrite' });
+    vaultRuntime.permission = perm === 'granted' ? 'granted' : 'prompt';
+    if (perm === 'granted') {
+      const existing = await readTextFileFromVault(savedHandle, VAULT_STATE_FILENAME).catch(() => null);
+      if (existing) {
+        vaultRuntime.lastKnownStateMtime = existing.lastModified || 0;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not restore vault folder handle:', err);
+    vaultRuntime.handle = null;
+    vaultRuntime.permission = 'none';
+  }
+  updateVaultStatusUI();
+}
+
+async function ensureVaultWriteReady({ promptConnect = true } = {}) {
+  if (!isFileSystemAccessSupported()) {
+    alert('Local Vault requires a desktop Chromium browser (Chrome, Edge, or Brave) with File System Access API support.');
+    return false;
+  }
+  if (vaultRuntime.handle) {
+    try {
+      let perm = await vaultRuntime.handle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        perm = await vaultRuntime.handle.requestPermission({ mode: 'readwrite' });
+      }
+      if (perm === 'granted') {
+        vaultRuntime.permission = 'granted';
+        vaultRuntime.lastError = '';
+        updateVaultStatusUI();
+        return true;
+      }
+      vaultRuntime.permission = 'prompt';
+      updateVaultStatusUI();
+      return false;
+    } catch (err) {
+      console.warn('Vault permission request failed:', err);
+      vaultRuntime.permission = 'prompt';
+      updateVaultStatusUI();
+      return false;
+    }
+  }
+  if (!promptConnect) return false;
+  return await connectLocalVaultFolder({ skipConfirmPrompt: false });
+}
+
+async function reconnectLocalVaultPermission() {
+  if (!vaultRuntime.handle) {
+    return await connectLocalVaultFolder();
+  }
+  const ok = await ensureVaultWriteReady({ promptConnect: false });
+  if (!ok) {
+    showToast('Folder permission was not granted');
+    return false;
+  }
+  // Check if cadence-state.json exists on disk and record its mtime
+  try {
+    const existing = await readTextFileFromVault(vaultRuntime.handle, VAULT_STATE_FILENAME);
+    if (existing) {
+      vaultRuntime.lastKnownStateMtime = existing.lastModified || 0;
+    }
+  } catch (e) {}
+  showToast(`🔓 Reconnected to "${vaultRuntime.handle.name}"`);
+  if (state.settings?.vaultAutoSave !== false) {
+    scheduleVaultStateSave();
+  }
+  return true;
+}
+
+async function connectLocalVaultFolder() {
+  if (!isFileSystemAccessSupported()) {
+    alert('Local Vault requires a desktop Chromium browser (Chrome, Edge, or Brave).');
+    return false;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: 'cadence-vault',
+      mode: 'readwrite'
+    });
+    const perm = await handle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') {
+      showToast('Read/write permission is needed to use the vault folder');
+      return false;
+    }
+    vaultRuntime.handle = handle;
+    vaultRuntime.permission = 'granted';
+    vaultRuntime.lastError = '';
+    vaultRuntime.lastKnownStateMtime = 0;
+    await idbSetVaultHandle(handle);
+
+    if (!state.settings) state.settings = {};
+    state.settings.vaultFolderName = handle.name;
+    saveState();
+
+    // Ensure subfolders exist
+    await getVaultSubDir(handle, ['notes'], true);
+    await getVaultSubDir(handle, ['attachments'], true);
+    await getVaultSubDir(handle, ['backups'], true);
+
+    const existingState = await readTextFileFromVault(handle, VAULT_STATE_FILENAME);
+    if (existingState && existingState.text) {
+      vaultRuntime.lastKnownStateMtime = existingState.lastModified || 0;
+      const shouldLoad = confirm(
+        `The folder "${handle.name}" already contains Cadence data (${VAULT_STATE_FILENAME}).\n\n` +
+        `• Click OK to LOAD data from this folder into Cadence.\n` +
+        `• Click Cancel to KEEP your current browser data and sync it into this folder.`
+      );
+      if (shouldLoad) {
+        await loadStateFromVault({ confirmOverwrite: false });
+        updateVaultStatusUI();
+        return true;
+      }
+    }
+
+    await syncAllToVault({ silent: false, createDailyBackup: true });
+    updateVaultStatusUI();
+    return true;
+  } catch (err) {
+    if (err && err.name === 'AbortError') return false;
+    console.error('Connect vault failed:', err);
+    vaultRuntime.lastError = err?.message || String(err);
+    updateVaultStatusUI();
+    alert('Could not connect folder: ' + (err?.message || String(err)));
+    return false;
+  }
+}
+
+async function disconnectLocalVault() {
+  if (!vaultRuntime.handle) return;
+  if (!confirm(`Disconnect local vault folder "${vaultRuntime.handle.name}"? Your files on disk and browser data will stay untouched.`)) return;
+  clearTimeout(vaultRuntime.stateSaveTimer);
+  clearTimeout(vaultRuntime.noteSyncTimer);
+  vaultRuntime.handle = null;
+  vaultRuntime.permission = 'none';
+  vaultRuntime.lastSyncedAt = '';
+  vaultRuntime.lastError = '';
+  vaultRuntime.lastKnownStateMtime = 0;
+  vaultRuntime.pendingNoteIds.clear();
+  vaultRuntime.pendingDeletedNoteIds.clear();
+  try { await idbDeleteVaultHandle(); } catch (e) {}
+  if (state.settings) state.settings.vaultFolderName = '';
+  saveState();
+  updateVaultStatusUI();
+  showToast('Local vault disconnected');
+}
+
+function scheduleVaultStateSave() {
+  if (!vaultRuntime.handle || vaultRuntime.permission !== 'granted') return;
+  if (state.settings?.vaultAutoSave === false) return;
+  clearTimeout(vaultRuntime.stateSaveTimer);
+  vaultRuntime.stateSaveTimer = setTimeout(() => {
+    flushVaultStateSave({ allowConflictPrompt: true }).catch(err => {
+      console.warn('Vault auto-save error:', err);
+    });
+  }, 2000);
+}
+
+async function flushVaultStateSave({ allowConflictPrompt = true, forceOverwrite = false } = {}) {
+  if (!vaultRuntime.handle || vaultRuntime.permission !== 'granted') return false;
+  clearTimeout(vaultRuntime.stateSaveTimer);
+  vaultRuntime.stateSaveTimer = null;
+
+  try {
+    if (!forceOverwrite && vaultRuntime.lastKnownStateMtime > 0) {
+      const diskInfo = await readTextFileFromVault(vaultRuntime.handle, VAULT_STATE_FILENAME).catch(() => null);
+      if (diskInfo && diskInfo.lastModified > vaultRuntime.lastKnownStateMtime + 2000) {
+        if (allowConflictPrompt) {
+          const reloadFromDisk = confirm(
+            `"${VAULT_STATE_FILENAME}" in "${vaultRuntime.handle.name}" was modified outside this tab.\n\n` +
+            `• Click OK to RELOAD the newer file from the folder.\n` +
+            `• Click Cancel to OVERWRITE the folder with your current browser data.`
+          );
+          if (reloadFromDisk) {
+            await loadStateFromVault({ confirmOverwrite: false });
+            return true;
+          }
+        }
+      }
+    }
+
+    vaultRuntime.syncing = true;
+    updateVaultStatusUI();
+
+    const payload = buildVaultStatePayload();
+    const mtime = await writeTextFileToVault(vaultRuntime.handle, VAULT_STATE_FILENAME, JSON.stringify(payload, null, 2));
+    vaultRuntime.lastKnownStateMtime = mtime;
+    vaultRuntime.lastSyncedAt = new Date().toISOString();
+    vaultRuntime.lastError = '';
+
+    if (state.settings?.vaultDailyBackup !== false && vaultRuntime.dailyBackupDoneDate !== todayStr()) {
+      await writeVaultDailyBackupIfNeeded();
+    }
+    return true;
+  } catch (err) {
+    console.warn('Vault state write failed:', err);
+    vaultRuntime.lastError = err?.message || 'Write failed';
+    if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
+      vaultRuntime.permission = 'prompt';
+    }
+    return false;
+  } finally {
+    vaultRuntime.syncing = false;
+    updateVaultStatusUI();
+  }
+}
+
+async function writeVaultDailyBackupIfNeeded(force = false) {
+  if (!vaultRuntime.handle || vaultRuntime.permission !== 'granted') return false;
+  const today = todayStr();
+  if (!force && vaultRuntime.dailyBackupDoneDate === today) return false;
+  try {
+    const backupsDir = await getVaultSubDir(vaultRuntime.handle, ['backups'], true);
+    const todayFile = `cadence-${today}.json`;
+    const fullNotes = await exportAllNotesFull();
+    const backupPayload = {
+      exportedAt: new Date().toISOString(),
+      app: 'Cadence Personal Work Manager',
+      version: 2,
+      projects: state.projects,
+      tasks: state.tasks,
+      notes: fullNotes,
+      timeEntries: state.timeEntries,
+      calendarEvents: state.calendarEvents,
+      assignees: state.assignees,
+      savedTaskFilters: state.savedTaskFilters,
+      defaultTaskFilter: state.defaultTaskFilter,
+      settings: state.settings
+    };
+    const fh = await backupsDir.getFileHandle(todayFile, { create: true });
+    const writable = await fh.createWritable();
+    await writable.write(JSON.stringify(backupPayload, null, 2));
+    await writable.close();
+    vaultRuntime.dailyBackupDoneDate = today;
+
+    // Prune rolling daily backups beyond VAULT_MAX_DAILY_BACKUPS
+    const dailyNames = [];
+    for await (const [entryName, entryHandle] of backupsDir.entries()) {
+      if (entryHandle.kind === 'file' && /^cadence-\d{4}-\d{2}-\d{2}\.json$/.test(entryName)) {
+        dailyNames.push(entryName);
+      }
+    }
+    dailyNames.sort(); // oldest first
+    while (dailyNames.length > VAULT_MAX_DAILY_BACKUPS) {
+      const oldest = dailyNames.shift();
+      try { await backupsDir.removeEntry(oldest); } catch (e) {}
+    }
+    return true;
+  } catch (err) {
+    console.warn('Vault daily backup failed:', err);
+    return false;
+  }
+}
+
+function scheduleVaultNoteSave(noteId) {
+  if (!noteId || !vaultRuntime.handle || vaultRuntime.permission !== 'granted') return;
+  if (state.settings?.vaultAutoSave === false) return;
+  vaultRuntime.pendingDeletedNoteIds.delete(noteId);
+  vaultRuntime.pendingNoteIds.add(noteId);
+  clearTimeout(vaultRuntime.noteSyncTimer);
+  vaultRuntime.noteSyncTimer = setTimeout(() => {
+    flushVaultNoteChanges().catch(err => console.warn('Vault note sync failed:', err));
+  }, 1500);
+}
+
+function scheduleVaultNoteDelete(noteId) {
+  if (!noteId || !vaultRuntime.handle || vaultRuntime.permission !== 'granted') return;
+  if (state.settings?.vaultAutoSave === false) return;
+  vaultRuntime.pendingNoteIds.delete(noteId);
+  vaultRuntime.pendingDeletedNoteIds.add(noteId);
+  clearTimeout(vaultRuntime.noteSyncTimer);
+  vaultRuntime.noteSyncTimer = setTimeout(() => {
+    flushVaultNoteChanges().catch(err => console.warn('Vault note delete sync failed:', err));
+  }, 1000);
+}
+
+async function flushVaultNoteChanges() {
+  if (!vaultRuntime.handle || vaultRuntime.permission !== 'granted') return false;
+  const toSave = Array.from(vaultRuntime.pendingNoteIds);
+  const toDelete = Array.from(vaultRuntime.pendingDeletedNoteIds);
+  if (toSave.length === 0 && toDelete.length === 0) return true;
+  vaultRuntime.pendingNoteIds.clear();
+  vaultRuntime.pendingDeletedNoteIds.clear();
+
+  try {
+    vaultRuntime.syncing = true;
+    updateVaultStatusUI();
+    const notesDir = await getVaultSubDir(vaultRuntime.handle, ['notes'], true);
+
+    for (const id of toSave) {
+      const meta = (state.notesMeta || []).find(n => n.id === id);
+      if (!meta) continue;
+      const bodyRec = await getNoteBodyCached(id);
+      const noteObj = {
+        id: meta.id,
+        title: meta.title,
+        color: normalizeHighlightColor(meta.color || ''),
+        projectId: meta.projectId || '',
+        taskId: meta.taskId || '',
+        tags: meta.tags || [],
+        attachments: Array.isArray(meta.attachments) ? meta.attachments : [],
+        bodyHtml: bodyRec ? bodyRec.bodyHtml : '',
+        plainText: bodyRec ? bodyRec.plainText : (meta.snippet || ''),
+        createdAt: meta.createdAt,
+        updatedAt: meta.updatedAt || meta.createdAt
+      };
+      const safeId = sanitizeVaultFileName(meta.id);
+      await writeTextFileToVault(vaultRuntime.handle, `notes/${safeId}.json`, JSON.stringify(noteObj, null, 2));
+    }
+
+    for (const id of toDelete) {
+      const safeId = sanitizeVaultFileName(id);
+      try { await notesDir.removeEntry(`${safeId}.json`); } catch (e) {}
+    }
+
+    await writeTextFileToVault(vaultRuntime.handle, 'notes/notes-index.json', JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      count: (state.notesMeta || []).length,
+      notesMeta: state.notesMeta || []
+    }, null, 2));
+
+    vaultRuntime.lastSyncedAt = new Date().toISOString();
+    vaultRuntime.lastError = '';
+    return true;
+  } catch (err) {
+    console.warn('Vault note sync error:', err);
+    vaultRuntime.lastError = err?.message || 'Note sync failed';
+    return false;
+  } finally {
+    vaultRuntime.syncing = false;
+    updateVaultStatusUI();
+  }
+}
+
+async function syncAllToVault({ silent = false, createDailyBackup = true } = {}) {
+  const ready = await ensureVaultWriteReady({ promptConnect: true });
+  if (!ready) return false;
+  try {
+    vaultRuntime.syncing = true;
+    updateVaultStatusUI();
+    await ensureNotesReady();
+
+    // 1. Write cadence-state.json
+    const payload = buildVaultStatePayload();
+    const mtime = await writeTextFileToVault(vaultRuntime.handle, VAULT_STATE_FILENAME, JSON.stringify(payload, null, 2));
+    vaultRuntime.lastKnownStateMtime = mtime;
+
+    // 2. Write notes/notes-index.json and individual notes/<id>.json files
+    await getVaultSubDir(vaultRuntime.handle, ['notes'], true);
+    await getVaultSubDir(vaultRuntime.handle, ['attachments'], true);
+    const fullNotes = await exportAllNotesFull();
+    for (const n of fullNotes) {
+      const safeId = sanitizeVaultFileName(n.id);
+      const noteObj = {
+        id: n.id,
+        title: n.title,
+        color: normalizeHighlightColor(n.color || ''),
+        projectId: n.projectId || '',
+        taskId: n.taskId || '',
+        tags: n.tags || [],
+        attachments: Array.isArray(n.attachments) ? n.attachments : [],
+        bodyHtml: n.body || '',
+        plainText: htmlToPlainText(n.body || ''),
+        createdAt: n.createdAt,
+        updatedAt: n.updatedAt || n.createdAt
+      };
+      await writeTextFileToVault(vaultRuntime.handle, `notes/${safeId}.json`, JSON.stringify(noteObj, null, 2));
+    }
+    await writeTextFileToVault(vaultRuntime.handle, 'notes/notes-index.json', JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      count: (state.notesMeta || []).length,
+      notesMeta: state.notesMeta || []
+    }, null, 2));
+
+    // 3. Rolling daily backup
+    if (createDailyBackup && state.settings?.vaultDailyBackup !== false) {
+      await writeVaultDailyBackupIfNeeded(true);
+    }
+
+    vaultRuntime.pendingNoteIds.clear();
+    vaultRuntime.pendingDeletedNoteIds.clear();
+    vaultRuntime.lastSyncedAt = new Date().toISOString();
+    vaultRuntime.lastError = '';
+    if (!silent) {
+      showToast(`✅ Synced state & ${fullNotes.length} notes to "${vaultRuntime.handle.name}"`);
+    }
+    return true;
+  } catch (err) {
+    console.error('Full vault sync failed:', err);
+    vaultRuntime.lastError = err?.message || 'Sync failed';
+    if (!silent) alert('Vault sync failed: ' + (err?.message || String(err)));
+    return false;
+  } finally {
+    vaultRuntime.syncing = false;
+    updateVaultStatusUI();
+  }
+}
+
+async function loadStateFromVault({ confirmOverwrite = true } = {}) {
+  const ready = await ensureVaultWriteReady({ promptConnect: true });
+  if (!ready) return false;
+  try {
+    const stateFile = await readTextFileFromVault(vaultRuntime.handle, VAULT_STATE_FILENAME);
+    if (!stateFile || !stateFile.text) {
+      alert(`No ${VAULT_STATE_FILENAME} found in "${vaultRuntime.handle.name}".`);
+      return false;
+    }
+    const parsed = JSON.parse(stateFile.text);
+    if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks)) {
+      alert(`${VAULT_STATE_FILENAME} does not appear to be a valid Cadence state file.`);
+      return false;
+    }
+    if (confirmOverwrite) {
+      if (!confirm(`Load all projects, tasks, time entries, and notes from "${vaultRuntime.handle.name}"? This replaces your current browser cache.`)) {
+        return false;
+      }
+    }
+
+    const currentLocalPath = state.settings?.vaultLocalBasePath || '';
+    state.projects = parsed.projects || [];
+    state.tasks = parsed.tasks || [];
+    state.timeEntries = parsed.timeEntries || [];
+    state.calendarEvents = parsed.calendarEvents || [];
+    state.assignees = parsed.assignees || [];
+    syncAssigneesFromTasks();
+    state.savedTaskFilters = parsed.savedTaskFilters || [];
+    state.defaultTaskFilter = parsed.defaultTaskFilter || null;
+    state.settings = Object.assign(
+      { proxyUrl: '', calendarIcsUrl: '', calendarAutoSyncHourly: true, myName: '', myTeam: '', defaultTaskView: 'list', vaultAutoSave: true, vaultDailyBackup: true, vaultLocalBasePath: '', vaultFolderName: '' },
+      parsed.settings || {}
+    );
+    if (!state.settings.vaultLocalBasePath && currentLocalPath) {
+      state.settings.vaultLocalBasePath = currentLocalPath;
+    }
+    state.settings.vaultFolderName = vaultRuntime.handle.name;
+    state.ui.taskViewMode = getDefaultTaskViewMode();
+    state.activeTimer = null;
+    state.ui.taskFilters.defaultApplied = false;
+    ensureAllProjectsHaveCalendarEventsTask();
+    applyDefaultTaskFilterOnLoad();
+
+    // Load individual notes from notes/*.json (fallback to parsed.notes if present)
+    const loadedNotes = [];
+    try {
+      const notesDir = await getVaultSubDir(vaultRuntime.handle, ['notes'], false);
+      for await (const [entryName, entryHandle] of notesDir.entries()) {
+        if (entryHandle.kind === 'file' && entryName.endsWith('.json') && entryName !== 'notes-index.json') {
+          try {
+            const f = await entryHandle.getFile();
+            const txt = await f.text();
+            const nObj = JSON.parse(txt);
+            if (nObj && nObj.id) loadedNotes.push(nObj);
+          } catch (noteErr) {
+            console.warn('Skipped unreadable note file:', entryName, noteErr);
+          }
+        }
+      }
+    } catch (e) {
+      if (Array.isArray(parsed.notes)) loadedNotes.push(...parsed.notes);
+    }
+
+    await replaceAllNotesInStore(loadedNotes);
+    vaultRuntime.lastKnownStateMtime = stateFile.lastModified || Date.now();
+    vaultRuntime.lastSyncedAt = new Date().toISOString();
+    vaultRuntime.lastError = '';
+
+    // Persist locally without triggering an immediate write-back loop
+    const prevAuto = state.settings.vaultAutoSave;
+    state.settings.vaultAutoSave = false;
+    saveState();
+    state.settings.vaultAutoSave = prevAuto;
+
+    updateTimerUI();
+    updateVaultStatusUI();
+    render();
+    showToast(`✅ Loaded ${state.tasks.length} tasks & ${loadedNotes.length} notes from "${vaultRuntime.handle.name}"`);
+    return true;
+  } catch (err) {
+    console.error('Load from vault failed:', err);
+    vaultRuntime.lastError = err?.message || 'Load failed';
+    updateVaultStatusUI();
+    alert('Could not load from vault: ' + (err?.message || String(err)));
+    return false;
+  }
+}
+
+// --------------------- ATTACHMENTS (MODALS, TO-DO PANE, PREVIEW) ---------------------
+function initModalAttachments(type, initialList, getProjectIdFn) {
+  tempModalAttachments = Array.isArray(initialList)
+    ? initialList.map(normalizeAttachment).filter(Boolean)
+    : [];
+  tempModalAttachmentCtx = {
+    type: type || '',
+    getProjectId: typeof getProjectIdFn === 'function' ? getProjectIdFn : (() => '')
+  };
+}
+
+function getCurrentModalAttachments(expectedType) {
+  if (tempModalAttachmentCtx.type === expectedType && Array.isArray(tempModalAttachments)) {
+    return tempModalAttachments.map(normalizeAttachment).filter(Boolean);
+  }
+  return [];
+}
+
+function renderAttachmentRowHtml(att, { onRemoveExpr = '' } = {}) {
+  const icon = getFileTypeIcon(att.storedName || att.name, att.mimeType);
+  const canPreview = isAttachmentPreviewable(att);
+  const safePath = esc(att.relativePath).replace(/'/g, "\\'");
+  const safeStored = esc(att.storedName || att.name).replace(/'/g, "\\'");
+  const safeName = esc(att.name).replace(/'/g, "\\'");
+  const safeMime = esc(att.mimeType || '').replace(/'/g, "\\'");
+  const fullPathDisplay = buildVaultFullLocalPath(att.relativePath);
+
+  return `
+    <div class="att-row">
+      <div class="att-row-main">
+        <span class="att-row-icon">${icon}</span>
+        <div class="att-row-info">
+          <div class="att-row-name" title="${esc(att.storedName || att.name)}">${esc(att.name)}</div>
+          <div class="att-row-meta" title="${esc(fullPathDisplay)}">${esc(att.relativePath)}${att.size ? ` • ${formatStorageBytes(att.size)}` : ''}</div>
+        </div>
+      </div>
+      <div class="att-row-actions">
+        ${canPreview ? `<button type="button" class="btn btn-xs" onclick="previewVaultAttachment('${safePath}','${safeName}','${safeMime}')" title="Preview file inside Cadence">👁️ Preview</button>` : ''}
+        <button type="button" class="btn btn-xs" onclick="copyAttachmentFilename('${safeStored}', this)" title="Copy stored filename: ${esc(att.storedName || att.name)}">📋 Name</button>
+        <button type="button" class="btn btn-xs" onclick="copyAttachmentFullPath('${safePath}', this)" title="Copy path for Win+R / Explorer: ${esc(fullPathDisplay)}">📁 Path</button>
+        <button type="button" class="btn btn-xs" onclick="downloadVaultAttachment('${safePath}','${safeName}')" title="Open / download a copy">⬇️</button>
+        ${onRemoveExpr ? `<button type="button" class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="${onRemoveExpr}" title="Remove attachment (moves file to attachments/_trash/)">✕</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderModalAttachmentsSectionHtml(boxId) {
+  const inputId = `${boxId}_fileInput`;
+  const listId = `${boxId}_list`;
+  const list = Array.isArray(tempModalAttachments) ? tempModalAttachments : [];
+  const vaultHint = (vaultRuntime.handle && vaultRuntime.permission === 'granted')
+    ? `Saved in <code>${esc(vaultRuntime.handle.name)}/attachments/…</code>`
+    : (vaultRuntime.handle && vaultRuntime.permission === 'prompt')
+      ? `Click <strong>+ Attach Files</strong> to reconnect "${esc(vaultRuntime.handle.name)}"`
+      : `Click <strong>+ Attach Files</strong> to pick your local Google Drive vault folder`;
+
+  return `
+    <div class="att-box" id="${boxId}"
+      ondragover="event.preventDefault();this.classList.add('is-dragover')"
+      ondragleave="this.classList.remove('is-dragover')"
+      ondrop="handleModalAttachmentDrop(event, '${boxId}')">
+      <div class="att-box-head">
+        <div>
+          <strong style="font-size:0.84rem;">📎 Attachments (${list.length})</strong>
+          <span class="field-hint" style="margin-left:6px;">${vaultHint}</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="file" id="${inputId}" multiple style="display:none" onchange="handleModalAttachmentFiles(this.files, '${boxId}');this.value='';" />
+          <button type="button" class="btn btn-xs btn-primary" onclick="document.getElementById('${inputId}').click()">+ Attach Files</button>
+        </div>
+      </div>
+      <div class="att-list" id="${listId}">
+        ${list.length === 0
+          ? `<div style="font-size:0.76rem;color:var(--text-muted);padding:4px 2px;">Drag &amp; drop <code>.docx</code>, <code>.pptx</code>, <code>.xlsx</code>, <code>.pdf</code>, images, or notes here — stored directly in your vault folder.</div>`
+          : list.map(att => renderAttachmentRowHtml(att, { onRemoveExpr: `removeModalAttachment('${att.id}', '${boxId}')` })).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function refreshModalAttachmentsBox(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = renderModalAttachmentsSectionHtml(boxId);
+  if (tmp.firstElementChild) {
+    box.replaceWith(tmp.firstElementChild);
+  }
+}
+
+function handleModalAttachmentDrop(event, boxId) {
+  event.preventDefault();
+  event.stopPropagation();
+  const box = document.getElementById(boxId);
+  if (box) box.classList.remove('is-dragover');
+  const files = event.dataTransfer?.files;
+  if (files && files.length > 0) {
+    handleModalAttachmentFiles(files, boxId);
+  }
+}
+
+async function uploadFilesToVaultAttachments(fileList, projectId) {
+  const files = Array.from(fileList || []);
+  if (files.length === 0) return [];
+  const ready = await ensureVaultWriteReady({ promptConnect: true });
+  if (!ready) return [];
+
+  const slug = getProjectAttachmentFolderSlug(projectId);
+  const targetDir = await getVaultSubDir(vaultRuntime.handle, ['attachments', slug], true);
+  const datePrefix = todayStr();
+  const uploaded = [];
+
+  vaultRuntime.syncing = true;
+  updateVaultStatusUI();
+  try {
+    for (const file of files) {
+      const safeBase = sanitizeVaultFileName(file.name);
+      const desired = /^\d{4}-\d{2}-\d{2}_/.test(safeBase) ? safeBase : `${datePrefix}_${safeBase}`;
+      const storedName = await resolveUniqueVaultFilename(targetDir, desired);
+      const relativePath = `attachments/${slug}/${storedName}`;
+      const fh = await targetDir.getFileHandle(storedName, { create: true });
+      const writable = await fh.createWritable();
+      await writable.write(file);
+      await writable.close();
+      uploaded.push({
+        id: uid('att'),
+        name: file.name,
+        storedName,
+        relativePath,
+        size: file.size || 0,
+        mimeType: file.type || '',
+        addedAt: new Date().toISOString()
+      });
+    }
+    vaultRuntime.lastSyncedAt = new Date().toISOString();
+    vaultRuntime.lastError = '';
+  } catch (err) {
+    console.error('Attachment upload failed:', err);
+    vaultRuntime.lastError = err?.message || 'Upload failed';
+    alert('Could not save attachment to vault folder: ' + (err?.message || String(err)));
+  } finally {
+    vaultRuntime.syncing = false;
+    updateVaultStatusUI();
+  }
+  return uploaded;
+}
+
+async function handleModalAttachmentFiles(fileList, boxId) {
+  const projectId = tempModalAttachmentCtx.getProjectId ? tempModalAttachmentCtx.getProjectId() : '';
+  const added = await uploadFilesToVaultAttachments(fileList, projectId);
+  if (added.length === 0) return;
+  tempModalAttachments.push(...added);
+  refreshModalAttachmentsBox(boxId);
+  if (typeof scheduleActiveModalAutosave === 'function') {
+    scheduleActiveModalAutosave();
+  }
+  showToast(`📎 Saved ${added.length} file${added.length === 1 ? '' : 's'} to vault`);
+}
+
+async function removeModalAttachment(attId, boxId) {
+  const idx = tempModalAttachments.findIndex(a => a.id === attId);
+  if (idx === -1) return;
+  const att = tempModalAttachments[idx];
+  if (!confirm(`Remove "${att.name}"? If connected, the file will be moved safely to attachments/_trash/.`)) return;
+  tempModalAttachments.splice(idx, 1);
+  if (vaultRuntime.handle && vaultRuntime.permission === 'granted' && att.relativePath) {
+    await softDeleteVaultFile(vaultRuntime.handle, att.relativePath);
+  }
+  refreshModalAttachmentsBox(boxId);
+  if (typeof scheduleActiveModalAutosave === 'function') {
+    scheduleActiveModalAutosave();
+  }
+  showToast('Attachment removed (moved to _trash)');
+}
+
+function renderInlineAttachmentChips(attachmentsList) {
+  const list = Array.isArray(attachmentsList) ? attachmentsList.map(normalizeAttachment).filter(Boolean) : [];
+  if (list.length === 0) return '';
+  return `
+    <div class="att-inline-strip" onclick="event.stopPropagation()">
+      ${list.map(att => {
+        const icon = getFileTypeIcon(att.storedName || att.name, att.mimeType);
+        const canPreview = isAttachmentPreviewable(att);
+        const safePath = esc(att.relativePath).replace(/'/g, "\\'");
+        const safeStored = esc(att.storedName || att.name).replace(/'/g, "\\'");
+        const safeName = esc(att.name).replace(/'/g, "\\'");
+        const safeMime = esc(att.mimeType || '').replace(/'/g, "\\'");
+        return `
+          <span class="att-inline-chip" title="${esc(buildVaultFullLocalPath(att.relativePath))}">
+            <span>${icon}</span>
+            <span class="att-inline-chip-name">${esc(att.name)}</span>
+            ${canPreview ? `<button type="button" class="att-chip-act" onclick="previewVaultAttachment('${safePath}','${safeName}','${safeMime}')" title="Preview">👁️</button>` : ''}
+            <button type="button" class="att-chip-act" onclick="copyAttachmentFilename('${safeStored}', this)" title="Copy filename: ${esc(att.storedName || att.name)}">📋</button>
+            <button type="button" class="att-chip-act" onclick="copyAttachmentFullPath('${safePath}', this)" title="Copy full path">📁</button>
+          </span>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderTodoDetailAttachmentsSection(task) {
+  const list = Array.isArray(task?.attachments) ? task.attachments.map(normalizeAttachment).filter(Boolean) : [];
+  const inputId = `todoAttInput_${task.id}`;
+  return `
+    <div class="ms-todo-section"
+      ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+      ondragleave="this.style.borderColor='var(--border)'"
+      ondrop="event.preventDefault();this.style.borderColor='var(--border)';attachFilesDirectlyToTask('${task.id}', event.dataTransfer.files)">
+      <div class="ms-todo-section-title">
+        <span>📎 Attachments (${list.length})</span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input type="file" id="${inputId}" multiple style="display:none" onchange="attachFilesDirectlyToTask('${task.id}', this.files);this.value='';" />
+          <button type="button" class="btn btn-xs btn-ghost" onclick="document.getElementById('${inputId}').click()" title="Upload files to vault folder">+ Attach</button>
+        </div>
+      </div>
+      ${list.length === 0
+        ? `<div style="font-size:0.78rem;color:var(--text-muted);font-style:italic;">Drop files here or click + Attach to save into your vault.</div>`
+        : `<div class="att-list">${list.map(att => renderAttachmentRowHtml(att, { onRemoveExpr: `removeAttachmentDirectlyFromTask('${task.id}','${att.id}')` })).join('')}</div>`}
+    </div>
+  `;
+}
+
+async function attachFilesDirectlyToTask(taskId, fileList) {
+  const t = getTask(taskId);
+  if (!t) return;
+  const added = await uploadFilesToVaultAttachments(fileList, t.projectId);
+  if (added.length === 0) return;
+  if (!Array.isArray(t.attachments)) t.attachments = [];
+  t.attachments.push(...added);
+  saveState();
+  render();
+  showToast(`📎 Attached ${added.length} file${added.length === 1 ? '' : 's'} to "${t.title}"`);
+}
+
+async function removeAttachmentDirectlyFromTask(taskId, attId) {
+  const t = getTask(taskId);
+  if (!t || !Array.isArray(t.attachments)) return;
+  const att = t.attachments.find(a => a.id === attId);
+  if (!att) return;
+  if (!confirm(`Remove "${att.name}"? If connected, the file will be moved safely to attachments/_trash/.`)) return;
+  t.attachments = t.attachments.filter(a => a.id !== attId);
+  if (vaultRuntime.handle && vaultRuntime.permission === 'granted' && att.relativePath) {
+    await softDeleteVaultFile(vaultRuntime.handle, att.relativePath);
+  }
+  saveState();
+  render();
+  showToast('Attachment removed (moved to _trash)');
+}
+
+function isAttachmentPreviewOpen() {
+  return Boolean(document.getElementById('attachmentPreviewBackdrop')?.classList.contains('open'));
+}
+
+function closeAttachmentPreviewModal() {
+  const bd = document.getElementById('attachmentPreviewBackdrop');
+  if (bd) bd.classList.remove('open');
+  const box = document.getElementById('attachmentPreviewBox');
+  if (box) box.innerHTML = '';
+  if (vaultRuntime.previewObjectUrl) {
+    try { URL.revokeObjectURL(vaultRuntime.previewObjectUrl); } catch (e) {}
+    vaultRuntime.previewObjectUrl = '';
+  }
+}
+
+async function previewVaultAttachment(relativePath, displayName, mimeType = '') {
+  const ready = await ensureVaultWriteReady({ promptConnect: true });
+  if (!ready) return;
+  const file = await readFileFromVault(vaultRuntime.handle, relativePath);
+  if (!file) {
+    alert(`File not found in vault folder:\n${relativePath}`);
+    return;
+  }
+  if (vaultRuntime.previewObjectUrl) {
+    try { URL.revokeObjectURL(vaultRuntime.previewObjectUrl); } catch (e) {}
+    vaultRuntime.previewObjectUrl = '';
+  }
+
+  const lower = String(displayName || file.name || '').toLowerCase();
+  const mime = String(mimeType || file.type || '').toLowerCase();
+  const storedName = relativePath.split('/').pop() || displayName;
+  const safePath = esc(relativePath).replace(/'/g, "\\'");
+  const safeStored = esc(storedName).replace(/'/g, "\\'");
+  const safeName = esc(displayName || file.name).replace(/'/g, "\\'");
+  let bodyHtml = '';
+
+  if (/\.(png|jpe?g|gif|webp|svg|bmp)$/.test(lower) || mime.startsWith('image/')) {
+    vaultRuntime.previewObjectUrl = URL.createObjectURL(file);
+    bodyHtml = `<img src="${vaultRuntime.previewObjectUrl}" alt="${esc(displayName)}" />`;
+  } else if (/\.pdf$/.test(lower) || mime === 'application/pdf') {
+    vaultRuntime.previewObjectUrl = URL.createObjectURL(file);
+    bodyHtml = `<iframe src="${vaultRuntime.previewObjectUrl}" title="${esc(displayName)}"></iframe>`;
+  } else {
+    const rawText = await file.text();
+    const truncated = rawText.length > 200000 ? rawText.slice(0, 200000) + '\n\n… (preview truncated at 200 KB)' : rawText;
+    bodyHtml = `<pre>${esc(truncated)}</pre>`;
+  }
+
+  const box = document.getElementById('attachmentPreviewBox');
+  const bd = document.getElementById('attachmentPreviewBackdrop');
+  if (!box || !bd) return;
+  box.innerHTML = `
+    <div class="modal-header" style="margin-bottom:8px;">
+      <div style="min-width:0;flex:1;">
+        <h3 style="word-break:break-word;">${getFileTypeIcon(displayName, mime)} ${esc(displayName)}</h3>
+        <div class="field-hint" style="word-break:break-all;">${esc(buildVaultFullLocalPath(relativePath))} • ${formatStorageBytes(file.size)}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-xs" onclick="copyAttachmentFilename('${safeStored}', this)">📋 Copy Filename</button>
+        <button type="button" class="btn btn-xs" onclick="copyAttachmentFullPath('${safePath}', this)">📁 Copy Path</button>
+        <button type="button" class="btn btn-xs" onclick="downloadVaultAttachment('${safePath}','${safeName}')">⬇️ Download</button>
+        <button type="button" class="btn btn-xs btn-ghost" onclick="closeAttachmentPreviewModal()">✕</button>
+      </div>
+    </div>
+    <div class="att-preview-body">${bodyHtml}</div>
+  `;
+  bd.classList.add('open');
+}
+
+async function downloadVaultAttachment(relativePath, displayName) {
+  const ready = await ensureVaultWriteReady({ promptConnect: true });
+  if (!ready) return;
+  const file = await readFileFromVault(vaultRuntime.handle, relativePath);
+  if (!file) {
+    alert(`File not found in vault folder:\n${relativePath}`);
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = displayName || file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function saveVaultSettingsFields() {
+  if (!state.settings) state.settings = {};
+  const pathInp = document.getElementById('setVaultLocalBasePath');
+  const autoChk = document.getElementById('setVaultAutoSave');
+  const dailyChk = document.getElementById('setVaultDailyBackup');
+  if (pathInp) state.settings.vaultLocalBasePath = pathInp.value.trim();
+  if (autoChk) state.settings.vaultAutoSave = Boolean(autoChk.checked);
+  if (dailyChk) state.settings.vaultDailyBackup = Boolean(dailyChk.checked);
+  saveState();
+  updateVaultStatusUI();
+  showToast('Local Vault settings saved');
+}
+
+function renderVaultSettingsCardInnerHtml() {
+  const supported = isFileSystemAccessSupported();
+  const s = state.settings || {};
+  const isConnected = Boolean(vaultRuntime.handle && vaultRuntime.permission === 'granted');
+  const needsReconnect = Boolean(vaultRuntime.handle && vaultRuntime.permission === 'prompt');
+  const folderName = vaultRuntime.handle?.name || s.vaultFolderName || '';
+
+  const badgeHtml = !supported
+    ? `<span class="badge b-warn">⚠️ Desktop Chrome / Edge Required</span>`
+    : (isConnected
+        ? `<span class="badge b-done">🟢 Connected: ${esc(folderName)}</span>`
+        : (needsReconnect
+            ? `<span class="badge b-warn">🟡 Reconnect Needed: ${esc(folderName)}</span>`
+            : `<span class="badge b-todo">⚪ Not Connected</span>`));
+
+  const lastSyncStr = vaultRuntime.lastSyncedAt
+    ? new Date(vaultRuntime.lastSyncedAt).toLocaleString()
+    : 'Not synced in this session yet';
+
+  return `
+    <div class="card-header">
+      <div class="card-title">📂 Local Vault Folder (Google Drive Sync &amp; Attachments)</div>
+      ${badgeHtml}
+    </div>
+    <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;line-height:1.5;">
+      Pick a local folder inside your <strong>Google Drive for Desktop</strong> sync directory. Cadence will auto-save your state &amp; notes directly to disk and store uploaded <code>.docx</code>, <code>.pptx</code>, <code>.xlsx</code>, <code>.pdf</code>, and image files neatly inside project folders.
+    </p>
+    ${vaultRuntime.lastError ? `<div class="sync-err" style="margin-bottom:10px;">⚠️ Last vault error: ${esc(vaultRuntime.lastError)}</div>` : ''}
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      ${supported ? `
+        ${needsReconnect ? `<button type="button" class="btn btn-sm btn-primary" onclick="reconnectLocalVaultPermission()">🔓 Reconnect "${esc(folderName)}"</button>` : ''}
+        <button type="button" class="btn btn-sm ${(!isConnected && !needsReconnect) ? 'btn-primary' : ''}" onclick="connectLocalVaultFolder()">📂 ${folderName ? 'Change Vault Folder' : 'Connect Vault Folder'}</button>
+        ${(isConnected || needsReconnect) ? `
+          <button type="button" class="btn btn-sm" onclick="syncAllToVault({ silent: false, createDailyBackup: true })">🔄 Sync All to Folder Now</button>
+          <button type="button" class="btn btn-sm" onclick="loadStateFromVault({ confirmOverwrite: true })">⬇️ Load from Folder</button>
+          <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="disconnectLocalVault()">🔌 Disconnect</button>
+        ` : ''}
+      ` : `<span style="font-size:0.82rem;color:var(--warning);">Open Cadence in desktop Chrome, Edge, or Brave to enable direct local folder access.</span>`}
+    </div>
+
+    ${(isConnected || needsReconnect) ? `
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px;">
+        Folder: <strong>${esc(folderName)}</strong> • Last synced: <strong>${esc(lastSyncStr)}</strong>
+      </div>
+    ` : ''}
+
+    <div class="form-group" style="margin-bottom:10px;">
+      <label for="setVaultLocalBasePath">Local Vault Folder Path (optional — for 1-click Copy Path &amp; Win+R)</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="setVaultLocalBasePath" value="${esc(s.vaultLocalBasePath || '')}" placeholder="e.g. G:\\My Drive\\CadenceVault or /Users/you/Google Drive/CadenceVault" />
+        <button type="button" class="btn btn-sm" onclick="saveVaultSettingsFields()">Save</button>
+      </div>
+      <div class="field-hint">When set, clicking <strong>📁 Path</strong> on any attachment copies its complete local path so you can open live <code>.docx</code> / <code>.pptx</code> files in Word/PowerPoint via <strong>Win+R → Paste → Enter</strong>.</div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+      <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;margin:0;">
+        <input type="checkbox" id="setVaultAutoSave" ${s.vaultAutoSave !== false ? 'checked' : ''} onchange="saveVaultSettingsFields()" />
+        Auto-save changes to <code>cadence-state.json</code> and <code>notes/</code> (2s debounce)
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;margin:0;">
+        <input type="checkbox" id="setVaultDailyBackup" ${s.vaultDailyBackup !== false ? 'checked' : ''} onchange="saveVaultSettingsFields()" />
+        Maintain rolling daily snapshots in <code>backups/cadence-YYYY-MM-DD.json</code> (keeps last ${VAULT_MAX_DAILY_BACKUPS} days)
+      </label>
+    </div>
+
+    <div class="vault-tree-box">${esc(folderName || 'CadenceVault')}/
+├── cadence-state.json           # Projects, tasks, time entries, calendar, settings
+├── notes/
+│   ├── notes-index.json         # Lightweight note index
+│   └── note_&lt;id&gt;.json           # One file per note
+├── attachments/
+│   ├── &lt;project-name&gt;/          # Uploaded .docx, .pptx, .pdf, images (date-prefixed)
+│   ├── general/                 # Standalone / unlinked attachments
+│   └── _trash/                  # Soft-deleted attachments (safe recovery)
+└── backups/
+    └── cadence-YYYY-MM-DD.json  # Rolling daily backup snapshots (last ${VAULT_MAX_DAILY_BACKUPS})</div>
+  `;
+}
+
+function renderVaultSettingsCardHtml() {
+  return `<div class="card" id="vaultSettingsCardHost" style="max-width:780px;margin-bottom:18px;border:2px solid var(--success);">${renderVaultSettingsCardInnerHtml()}</div>`;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && vaultRuntime.handle && vaultRuntime.permission === 'granted' && state.settings?.vaultAutoSave !== false) {
+    if (vaultRuntime.stateSaveTimer) flushVaultStateSave({ allowConflictPrompt: false }).catch(() => {});
+    if (vaultRuntime.noteSyncTimer) flushVaultNoteChanges().catch(() => {});
+  }
+});
+
 // Settings View
 function renderSettings(el) {
   const s = state.settings || {};
   const defaultTaskView = getDefaultTaskViewMode();
   el.innerHTML = `
-    <p class="helper-banner">Configure your default Tasks view, Google Apps Script Proxy URL, and Google Calendar / Outlook public .ics URL. Values are stored only in this browser—never inside the HTML file.</p>
+    <p class="helper-banner">Connect a local sync folder (such as Google Drive for Desktop) for automatic backup &amp; file attachments, and configure your Tasks and Calendar sync settings.</p>
+
+    ${renderVaultSettingsCardHtml()}
 
     <form onsubmit="saveSettingsForm(event)">
       <div class="card" style="max-width:780px;margin-bottom:18px;">
@@ -19204,7 +20727,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.94';
+const CADENCE_VERSION = 'v1.95';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
@@ -19222,6 +20745,7 @@ function syncVersionLabels() {
   initTheme();
   await loadState();
   getSavedTodoDetailWidth();
+  await initLocalVaultOnBoot();
   try {
     if (localStorage.getItem(NOTE_AUTOSAVE_RECOVERY_KEY)) {
       await ensureNotesReady();
