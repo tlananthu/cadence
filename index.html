@@ -3864,7 +3864,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.96</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.97</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3901,7 +3901,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.96 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.97 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -11722,7 +11722,14 @@ function initRichEditorTableSupport(editorId) {
 
   editor.addEventListener('mouseup', trackActiveCell);
   editor.addEventListener('keyup', trackActiveCell);
-  editor.addEventListener('click', trackActiveCell);
+  editor.addEventListener('click', (e) => {
+    const clickedImg = e.target && e.target.closest ? e.target.closest('img.rte-inline-img') : null;
+    if (clickedImg && editor.contains(clickedImg)) {
+      openInlineImageOverlay(e, clickedImg);
+      return;
+    }
+    trackActiveCell();
+  });
 
   // Keyboard shortcuts: code snippets, nested bullets (Tab/Shift+Tab, Ctrl+]/[), complete line (Ctrl+Enter), strikethrough (Ctrl+Shift+X / Alt+Shift+5), and table Tab navigation
   editor.addEventListener('keydown', (e) => {
@@ -20512,6 +20519,8 @@ async function handleEditorImagePaste(editor, imageFile) {
   imgEl.setAttribute('data-img-id', imgId);
   imgEl.setAttribute('data-vault-path', relativePath);
   imgEl.setAttribute('alt', storedName);
+  imgEl.setAttribute('title', 'Click to view full-resolution screenshot');
+  imgEl.setAttribute('onclick', 'openInlineImageOverlay(event, this)');
   imgEl.src = thumbDataUrl;
 
   insertNodeAtRteCursor(editor, imgEl);
@@ -20550,6 +20559,8 @@ async function hydrateInlineImagesInRoot(rootEl) {
   await ensureInlineThumbCacheReady();
 
   for (const img of imgs) {
+    img.setAttribute('onclick', 'openInlineImageOverlay(event, this)');
+    img.setAttribute('title', 'Click to view full-resolution screenshot');
     const imgId = img.getAttribute('data-img-id') || '';
     const vaultPath = img.getAttribute('data-vault-path') || '';
     let rec = imgId ? inlineThumbCache.get(imgId) : null;
@@ -21425,7 +21436,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.96';
+const CADENCE_VERSION = 'v1.97';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
