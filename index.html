@@ -2656,6 +2656,27 @@
     white-space: nowrap;
     cursor: pointer;
     flex: 1;
+    min-width: 0;
+  }
+  .cal-session-task-tag {
+    font-size: 0.67rem;
+    font-weight: 600;
+    opacity: 0.9;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(127, 127, 127, 0.28);
+    background: var(--surface);
+    color: inherit;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
+    cursor: pointer;
+  }
+  .cal-session-task-tag:hover {
+    opacity: 1;
+    border-color: currentColor;
   }
   .cal-day-block-meta {
     font-size: 0.7rem;
@@ -3864,7 +3885,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.97</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.98</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3901,7 +3922,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.97 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.98 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -15714,17 +15735,19 @@ function renderCalPill(item) {
     return `<div class="cal-pill pill-time" onclick="openTimeEntryModal('${item.entryId}')" title="Logged time entry — Click to edit">⏱ ${esc(item.title)}</div>`;
   }
   if (item.kind === 'cal-task-session') {
-    const tLbl = item.time ? `${item.time} ` : '';
-    const dur = item.estHours ? ` (${item.estHours}h)` : '';
+    const calName = item.calendarTitle || item.title;
+    const tLbl = item.time ? item.time : '';
+    const dur = item.estHours ? `${item.estHours}h` : '';
+    const timeDur = [tLbl, dur].filter(Boolean).join(' • ');
     const isAttended = item.status === 'Done';
     const doneStyle = isAttended ? 'text-decoration:line-through;opacity:0.82;' : '';
     const pillCls = isAttended ? 'pill-time' : 'pill-planned';
-    const icon = isAttended ? '✓' : '🔗';
-    const tip = `Task Session: ${item.title}${dur}\nCalendar Event: ${item.calendarTitle || item.title}\nTime logs directly to this task — Drag to reschedule or click to open task`;
-    return `<div class="cal-pill ${pillCls}" style="${doneStyle}" draggable="true"
+    const icon = isAttended ? '✓' : '📆';
+    const tip = `Calendar Event: ${calName}\nIdentified Task: ${item.title}${dur ? ` (${dur})` : ''}\nTime logs directly to this task — Drag to reschedule or click to open task`;
+    return `<div class="cal-pill ${pillCls}" style="display:flex;align-items:center;gap:4px;${doneStyle}" draggable="true"
       ondragstart="calDragStart(event, { source: 'cal', kind: 'cal-task-session', eventId: '${item.eventId}', taskId: '${item.taskId}', subtaskId: null })"
       onclick="openTaskModal('${item.taskId}')"
-      title="${esc(tip)}">${icon} ${esc(tLbl + item.title + dur)}</div>`;
+      title="${esc(tip)}"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${icon} ${esc(calName)}</span><span style="font-size:0.62rem;opacity:0.88;font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:1;" title="Task: ${esc(item.title)}">🔗 ${esc(item.title)}</span>${timeDur ? `<span style="font-size:0.65rem;font-weight:700;white-space:nowrap;flex-shrink:0;">${esc(timeDur)}</span>` : ''}</div>`;
   }
   if (item.kind === 'ics-event') {
     const tLbl = item.time ? `${item.time} ` : '';
@@ -16307,7 +16330,8 @@ function renderCalendarDay(cur) {
       : '';
 
     const isAttended = Boolean(blk.logged || blk.status === 'Done');
-    const labelText = blk.kind === 'planned-subtask' ? `↳ ${blk.shortTitle}` : (isSession ? `🔗 ${blk.title}` : blk.title);
+    const calDisplayTitle = isSession ? (blk.calendarTitle || blk.title) : blk.title;
+    const labelText = blk.kind === 'planned-subtask' ? `↳ ${blk.shortTitle}` : calDisplayTitle;
     const planNote = (blk.estHours && blk.estHours !== blk.effHours) ? ` (Plan ${blk.estHours}h)` : '';
     const statusTag = isAttended ? '✓ Attended' : 'Planned';
     const checkHandler = isSession
@@ -16317,7 +16341,7 @@ function renderCalendarDay(cur) {
       ? (isAttended ? 'Time logged to task (uncheck to remove time entry)' : 'Tick to log actual time directly to this task')
       : (isAttended ? 'Attended & completed (uncheck to undo)' : 'Mark as attended & complete (logs actual time)');
     const blockTitleTip = isSession
-      ? `Task: ${blk.title}\nCalendar Event: ${blk.calendarTitle || blk.title}${blk.matchedMode === 'fuzzy' ? ' (fuzzy matched)' : ''} — Click to open task`
+      ? `Calendar Event: ${calDisplayTitle}\nIdentified Task: ${blk.title}${blk.matchedMode === 'fuzzy' ? ' (fuzzy matched)' : ''} — Click to open task`
       : blk.title;
     const sessionMetaPrefix = isSession ? `Task time • ` : '';
 
@@ -16330,10 +16354,11 @@ function renderCalendarDay(cur) {
             onchange="${checkHandler}"
             title="${esc(checkTitle)}" />` : ''}
           <span class="cal-day-block-title" style="${isAttended ? 'text-decoration:line-through;opacity:0.85;' : ''}" onclick="${clickAction}" title="${esc(blockTitleTip)}">${esc(labelText)}</span>
+          ${isSession ? `<span class="cal-session-task-tag" onclick="event.stopPropagation();openTaskModal('${blk.taskId}')" title="Identified Task: ${esc(blk.title)}">🔗 ${esc(blk.title)}</span>` : ''}
           ${(blk.isCalendarUnmatched || blk.kind === 'ics-event') ? `<button type="button" class="cal-day-link-btn"
             onclick="event.stopPropagation();openLinkCalendarItemToTaskModal(${blk.kind === 'ics-event' ? `{ eventId: '${blk.eventId}' }` : `{ taskId: '${blk.taskId}', subtaskId: '${blk.subtaskId}' }`})"
             title="Not matched to a task yet — click to select an existing task">🔗 Task</button>` : ''}
-          <span class="cal-dur-live" style="font-size:0.7rem;font-weight:700;white-space:nowrap;">${blk.time}–${endStr} • ${blk.effHours}h</span>
+          <span class="cal-dur-live" style="font-size:0.7rem;font-weight:700;white-space:nowrap;flex-shrink:0;">${blk.time}–${endStr} • ${blk.effHours}h</span>
         </div>
         ${heightPx >= 36 ? `<div class="cal-day-block-meta">${sessionMetaPrefix}${statusTag}: <strong>${blk.effHours}h</strong>${planNote}</div>` : ''}
         ${isTaskLike ? `<div class="cal-resize-handle" title="Drag bottom edge to adjust actual duration in 15-minute intervals"
@@ -21436,7 +21461,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.97';
+const CADENCE_VERSION = 'v1.98';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
