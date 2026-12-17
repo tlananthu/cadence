@@ -3885,7 +3885,7 @@
     <div class="brand">
       <div class="brand-icon">C</div>
       <span>Cadence</span>
-      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.98</span>
+      <span class="badge b-cat" id="cadenceVersionBadge" style="font-size:0.68rem;padding:2px 7px;" title="App Version">v1.99</span>
     </div>
     <button class="btn btn-xs btn-ghost" id="themeBtn" onclick="toggleTheme()" title="Switch between Light and Dark mode">🌙</button>
   </div>
@@ -3922,7 +3922,7 @@
 
   <div class="sidebar-footer">
     <div class="storage-notice">
-      <strong id="cadenceFooterVersion">Cadence v1.98 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
+      <strong id="cadenceFooterVersion">Cadence v1.99 • Local Storage:</strong> Your data lives <strong>only in this browser</strong>. Export a backup file regularly to save or move it.
     </div>
     <div class="sidebar-actions">
       <button class="btn btn-sm" onclick="exportBackup()" title="Download a JSON backup of all your projects, tasks, notes, and time">⬇️ Export</button>
@@ -11208,16 +11208,242 @@ function getRteActiveCell(editor) {
   return null;
 }
 
-function focusRteCell(editor, cell) {
+const rteNavColByEditor = {};
+
+function focusRteCell(editor, cell, opts = {}) {
   if (!editor || !cell) return;
   editor.focus();
   const range = document.createRange();
-  range.selectNodeContents(cell);
-  range.collapse(false);
   const sel = window.getSelection();
+  const hasVisibleText = (cell.textContent || '').replace(/\u200B/g, '').length > 0;
+  if (!hasVisibleText && !cell.querySelector('img')) {
+    const innerBlock = cell.querySelector('p, div, li');
+    if (innerBlock) range.setStart(innerBlock, 0);
+    else range.setStart(cell, 0);
+    range.collapse(true);
+  } else {
+    range.selectNodeContents(cell);
+    range.collapse(!opts.toStart);
+  }
   sel.removeAllRanges();
   sel.addRange(range);
   setRteActiveCell(editor, cell);
+}
+
+function buildRteTableGrid(table) {
+  const rowEls = [];
+  const thead = Array.from(table.children).find(el => el.tagName === 'THEAD') || null;
+  const tfoots = Array.from(table.children).filter(el => el.tagName === 'TFOOT');
+  const allTableRows = Array.from(table.querySelectorAll('tr')).filter(tr => tr.closest('table') === table);
+
+  if (thead) {
+    rowEls.push(...Array.from(thead.children).filter(el => el.tagName === 'TR'));
+  }
+  allTableRows.forEach(tr => {
+    if (thead && thead.contains(tr)) return;
+    if (tfoots.some(tf => tf.contains(tr))) return;
+    rowEls.push(tr);
+  });
+  tfoots.forEach(tf => {
+    rowEls.push(...Array.from(tf.children).filter(el => el.tagName === 'TR'));
+  });
+
+  const grid = [];
+  const posMap = new Map();
+  rowEls.forEach((tr, r) => {
+    if (!grid[r]) grid[r] = [];
+    let c = 0;
+    const cells = Array.from(tr.children).filter(el => el.tagName === 'TD' || el.tagName === 'TH');
+    cells.forEach(cell => {
+      while (grid[r][c]) c++;
+      const rs = Math.max(1, parseInt(cell.getAttribute('rowspan'), 10) || 1);
+      const cs = Math.max(1, parseInt(cell.getAttribute('colspan'), 10) || 1);
+      posMap.set(cell, { r, c, rs, cs });
+      for (let dr = 0; dr < rs; dr++) {
+        if (!grid[r + dr]) grid[r + dr] = [];
+        for (let dc = 0; dc < cs; dc++) {
+          grid[r + dr][c + dc] = cell;
+        }
+      }
+      c += cs;
+    });
+  });
+  return { grid, posMap, rowCount: rowEls.length };
+}
+
+function getRteCellContentRects(cell) {
+  const rects = [];
+  const pushValid = (list) => {
+    if (!list) return;
+    for (let i = 0; i < list.length; i++) {
+      const rc = list[i];
+      if (rc && rc.height > 1) rects.push(rc);
+    }
+  };
+  const range = document.createRange();
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === 3) {
+      if (node.nodeValue && node.nodeValue.replace(/\u200B/g, '').trim().length > 0) {
+        range.selectNodeContents(node);
+        pushValid(range.getClientRects());
+      }
+    } else if (node.tagName === 'BR' || node.tagName === 'IMG') {
+      pushValid(node.getClientRects());
+    } else if ((node.tagName === 'P' || node.tagName === 'DIV' || node.tagName === 'LI') && !node.textContent.trim() && !node.querySelector('img')) {
+      pushValid(node.getClientRects());
+    }
+  }
+  return rects;
+}
+
+function isCaretOnRteCellEdge(cell, sel, dir) {
+  if (!cell || !sel || sel.rangeCount === 0) return true;
+  const hasVisibleText = (cell.textContent || '').replace(/\u200B/g, '').trim().length > 0;
+  if (!hasVisibleText && !cell.querySelector('img')) {
+    const brCount = cell.querySelectorAll('br').length;
+    if (brCount <= 1) return true;
+  }
+
+  const range = sel.getRangeAt(0);
+  const rawCaretRects = Array.from(range.getClientRects()).filter(r => r && r.height > 1);
+  let caretRect = rawCaretRects.length > 0
+    ? (dir === 'down' ? rawCaretRects[rawCaretRects.length - 1] : rawCaretRects[0])
+    : null;
+
+  // Fallback for collapsed caret positioned directly at an element boundary (e.g., empty <br> line)
+  if (!caretRect && range.startContainer && range.startContainer.nodeType === 1) {
+    const sc = range.startContainer;
+    const probe = sc.childNodes[range.startOffset] || sc.childNodes[range.startOffset - 1];
+    if (probe && probe.nodeType === 1 && probe.getClientRects) {
+      const pr = Array.from(probe.getClientRects()).filter(r => r && r.height > 1);
+      if (pr.length > 0) caretRect = dir === 'down' ? pr[pr.length - 1] : pr[0];
+    }
+    if (!caretRect && sc !== cell && sc.getBoundingClientRect) {
+      const sr = sc.getBoundingClientRect();
+      if (sr && sr.height > 1) caretRect = sr;
+    }
+  }
+
+  if (!caretRect) {
+    // Check DOM order relative to caret when browser provides no client rects
+    const afterRange = document.createRange();
+    afterRange.setStart(range.endContainer, range.endOffset);
+    afterRange.setEnd(cell, cell.childNodes.length);
+    const beforeRange = document.createRange();
+    beforeRange.setStart(cell, 0);
+    beforeRange.setEnd(range.startContainer, range.startOffset);
+    if (dir === 'down') {
+      const afterText = afterRange.toString().replace(/\u200B/g, '').trim();
+      const afterFrag = afterRange.cloneContents();
+      return !afterText && !afterFrag.querySelector('img') && afterFrag.querySelectorAll('br').length <= 1;
+    } else {
+      const beforeText = beforeRange.toString().replace(/\u200B/g, '').trim();
+      const beforeFrag = beforeRange.cloneContents();
+      return !beforeText && !beforeFrag.querySelector('img') && beforeFrag.querySelectorAll('br').length === 0;
+    }
+  }
+
+  const lineRects = getRteCellContentRects(cell);
+  const tol = 4;
+  if (dir === 'down') {
+    return !lineRects.some(r => r.top >= caretRect.bottom - tol && r.bottom > caretRect.bottom + tol);
+  }
+  return !lineRects.some(r => r.bottom <= caretRect.top + tol && r.top < caretRect.top - tol);
+}
+
+function getRteDirectTableNeighbor(editor, table, dir) {
+  let node = table;
+  while (node && node.parentNode && node.parentNode !== editor) {
+    node = node.parentNode;
+  }
+  if (!node || !editor.contains(node)) return null;
+  let sib = dir > 0 ? node.nextSibling : node.previousSibling;
+  while (sib) {
+    if (sib.nodeType === 3) {
+      if (sib.nodeValue && sib.nodeValue.trim().length > 0) return sib;
+    } else if (sib.nodeType === 1) {
+      return sib;
+    }
+    sib = dir > 0 ? sib.nextSibling : sib.previousSibling;
+  }
+  return null;
+}
+
+function moveRteCaretOutsideTable(editor, table, dir) {
+  const neighbor = getRteDirectTableNeighbor(editor, table, dir);
+  if (!neighbor) return false;
+  const sel = window.getSelection();
+  const range = document.createRange();
+  if (neighbor.nodeType === 3) {
+    const off = dir > 0 ? 0 : neighbor.nodeValue.length;
+    range.setStart(neighbor, off);
+    range.collapse(true);
+  } else {
+    const hasText = (neighbor.textContent || '').replace(/\u200B/g, '').length > 0;
+    if (!hasText && !neighbor.querySelector('img')) {
+      range.setStart(neighbor, 0);
+      range.collapse(true);
+    } else {
+      range.selectNodeContents(neighbor);
+      range.collapse(dir > 0);
+    }
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+  setRteActiveCell(editor, null);
+  delete rteNavColByEditor[editor.id];
+  return true;
+}
+
+function handleRteTableVerticalArrow(editor, e) {
+  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return false;
+  let anchorNode = sel.anchorNode;
+  if (anchorNode && anchorNode.nodeType === 3) anchorNode = anchorNode.parentElement;
+  if (!anchorNode || !editor.contains(anchorNode)) return false;
+  const cell = anchorNode.closest('td, th');
+  if (!cell || !editor.contains(cell)) return false;
+  const table = cell.closest('table');
+  if (!table || !editor.contains(table)) return false;
+
+  const dir = e.key === 'ArrowDown' ? 1 : -1;
+  const dirStr = dir > 0 ? 'down' : 'up';
+  if (!isCaretOnRteCellEdge(cell, sel, dirStr)) return false;
+
+  const { grid, posMap } = buildRteTableGrid(table);
+  const pos = posMap.get(cell);
+  if (!pos) return false;
+
+  const saved = rteNavColByEditor[editor.id];
+  const targetCol = (saved && saved.table === table && saved.cell === cell) ? saved.col : pos.c;
+
+  let r = dir > 0 ? (pos.r + pos.rs) : (pos.r - 1);
+  while (r >= 0 && r < grid.length) {
+    const row = grid[r] || [];
+    let targetCell = row[targetCol] || null;
+    if (!targetCell) {
+      for (let c = Math.min(targetCol, row.length - 1); c >= 0; c--) {
+        if (row[c]) { targetCell = row[c]; break; }
+      }
+    }
+    if (targetCell && targetCell !== cell) {
+      e.preventDefault();
+      e.stopPropagation();
+      focusRteCell(editor, targetCell, { toStart: dir > 0 });
+      rteNavColByEditor[editor.id] = { table, cell: targetCell, col: targetCol };
+      return true;
+    }
+    r += dir;
+  }
+
+  // At top row (ArrowUp) or bottom row (ArrowDown): exit table if neighbor exists; otherwise stay put (never jump sideways)
+  e.preventDefault();
+  e.stopPropagation();
+  moveRteCaretOutsideTable(editor, table, dir);
+  return true;
 }
 
 function buildHtmlTableFromMatrix(matrix, firstRowHeader = true) {
@@ -11741,9 +11967,10 @@ function initRichEditorTableSupport(editorId) {
     }
   };
 
-  editor.addEventListener('mouseup', trackActiveCell);
+  editor.addEventListener('mouseup', () => { delete rteNavColByEditor[editor.id]; trackActiveCell(); });
   editor.addEventListener('keyup', trackActiveCell);
   editor.addEventListener('click', (e) => {
+    delete rteNavColByEditor[editor.id];
     const clickedImg = e.target && e.target.closest ? e.target.closest('img.rte-inline-img') : null;
     if (clickedImg && editor.contains(clickedImg)) {
       openInlineImageOverlay(e, clickedImg);
@@ -11963,6 +12190,13 @@ function initRichEditorTableSupport(editorId) {
       rteOutdentList(editor);
       return;
     }
+
+    // ArrowUp / ArrowDown inside table cells: move vertically to row above / below in same column
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      handleRteTableVerticalArrow(editor, e);
+      return;
+    }
+    delete rteNavColByEditor[editor.id];
 
     if (e.key !== 'Tab') return;
 
@@ -21461,7 +21695,7 @@ function saveSettingsForm(e, silent = false) {
 
 // ===================== INIT =====================
 
-const CADENCE_VERSION = 'v1.98';
+const CADENCE_VERSION = 'v1.99';
 function getCadenceVersion() {
   return CADENCE_VERSION;
 }
